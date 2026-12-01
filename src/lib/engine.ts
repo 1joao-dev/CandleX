@@ -47,7 +47,7 @@ export function parseMarketCsv(text: string): { ticks: Tick[]; errors: string[] 
   const errors: string[] = [];
 
   rows.forEach((line, index) => {
-    const cols = line.split(delimiter).map(v => v.trim().replaceAll('"', ''));
+    const cols = line.split(delimiter).map(v => v.trim().replace(/"/g, ''));
     const timestamp = parseTimestamp(cols[timeIndex] ?? '');
     const price = numberValue(cols[priceIndex] ?? '');
     if (!Number.isFinite(timestamp) || !Number.isFinite(price) || price <= 0) {
