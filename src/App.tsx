@@ -163,7 +163,7 @@ function App() {
             <div><strong>Alimente o motor de análise</strong><p>Importe um CSV de ticks (timestamp, price) ou candles OHLC (timestamp, open, high, low, close).</p></div>
           </div>
           <input ref={fileRef} className="file-input-hidden" type="file" accept=".csv,text/csv" onChange={e => importFile(e.target.files?.[0])} />
-          <button className="import-button" onClick={() => fileRef.current?.click()}><Upload size={15} /> Importar CSV</button>
+          <div className="import-actions"><a className="template-link" href="/exemplo-ficticio-nao-real.csv" download>Baixar exemplo fictício</a><button className="import-button" onClick={() => fileRef.current?.click()}><Upload size={15} /> Importar CSV</button></div>
           {fileName && <span className="import-file"><CheckCircle2 size={13} /> {fileName}</span>}
           {importNotice && <div className="import-message success-message">{importNotice}</div>}
           {importError && <div className="import-message error-message">{importError}</div>}
@@ -209,7 +209,7 @@ function App() {
                   })}
                 </div>
                 <div className="chart-axis"><span>{formatTime(chartCandles[0].time)}</span><span>{formatTime(chartCandles[Math.floor(chartCandles.length / 3)].time)}</span><span>{formatTime(chartCandles[Math.floor(chartCandles.length * 2 / 3)].time)}</span><span>{formatTime(chartCandles[chartCandles.length - 1].time)}</span></div>
-                <div className="chart-sim-tag"><span /> DADOS IMPORTADOS · NÃO É FEED AO VIVO</div>
+                <div className="chart-sim-tag"><span /> {fileName.includes('exemplo-ficticio') ? 'DADOS FICTÍCIOS PARA TESTE' : 'DADOS IMPORTADOS · NÃO É FEED AO VIVO'}</div>
               </> : <div className="chart-empty"><CandlestickChart size={34} /><strong>Nenhum candle disponível</strong><span>Importe um CSV para construir o gráfico real a partir dos seus dados.</span></div>}
             </div>
             <div className="chart-legend-row">
