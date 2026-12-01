@@ -1,180 +1,223 @@
 import { useState } from 'react';
 import {
-  Activity, BarChart3, Bell, CandlestickChart, ChevronDown, CircleHelp,
-  Clock3, Gauge, LayoutDashboard, LineChart, Menu, Settings, ShieldCheck,
-  SlidersHorizontal, Sparkles, Target, TrendingDown, TrendingUp, Wallet,
-  X,
+  Activity, ArrowDownRight, ArrowUpRight, BarChart3, Bot, CandlestickChart,
+  ChevronDown, CircleDot, Clock3, Compass, Menu, Radio, ScanSearch,
+  ShieldCheck, Sparkles, Target, TrendingUp, Waves, X, Zap,
 } from 'lucide-react';
 
-const regularAssets = ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD'];
-const otcAssets = ['EUR/USD OTC', 'GBP/USD OTC', 'USD/JPY OTC', 'AUD/USD OTC', 'USD/BRL OTC', 'USD/PKR OTC'];
-const candles: Array<[number, number, number, number, 'up' | 'down']> = [
-  [42, 28, 18, 54, 'up'], [55, 34, 24, 66, 'up'], [48, 20, 16, 60, 'down'],
-  [37, 47, 24, 58, 'down'], [44, 26, 19, 56, 'up'], [31, 40, 20, 55, 'down'],
-  [39, 23, 17, 49, 'up'], [28, 36, 18, 50, 'down'], [35, 18, 14, 45, 'up'],
-  [23, 33, 18, 49, 'down'], [32, 15, 12, 43, 'up'], [20, 29, 16, 42, 'down'],
-  [29, 13, 12, 39, 'up'], [18, 26, 15, 39, 'down'], [25, 11, 10, 34, 'up'],
-  [15, 23, 14, 36, 'down'], [22, 9, 9, 31, 'up'], [12, 20, 12, 31, 'down'],
-  [19, 7, 8, 28, 'up'], [10, 17, 11, 27, 'down'], [17, 6, 7, 25, 'up'],
-  [8, 14, 9, 23, 'down'], [14, 4, 6, 21, 'up'], [6, 12, 8, 20, 'down'],
+type Candle = [number, number, number, number, 'up' | 'down'];
+
+const candles: Candle[] = [
+  [8, 18, 72, 18, 'up'], [14, 25, 64, 22, 'down'], [11, 30, 69, 17, 'up'],
+  [18, 38, 57, 21, 'up'], [20, 34, 62, 18, 'down'], [16, 42, 60, 24, 'down'],
+  [25, 39, 56, 19, 'up'], [21, 48, 54, 18, 'up'], [28, 45, 51, 22, 'down'],
+  [26, 54, 48, 18, 'up'], [32, 49, 45, 23, 'down'], [29, 58, 44, 17, 'up'],
+  [36, 55, 42, 19, 'up'], [34, 63, 39, 20, 'down'], [40, 59, 37, 18, 'up'],
+  [38, 68, 35, 17, 'down'], [45, 63, 32, 20, 'up'], [42, 72, 30, 16, 'up'],
+  [49, 68, 27, 18, 'down'], [46, 78, 24, 15, 'up'], [54, 73, 22, 17, 'down'],
+  [51, 82, 20, 14, 'up'], [58, 78, 17, 15, 'up'], [56, 87, 14, 12, 'down'],
+  [63, 83, 12, 13, 'up'], [60, 91, 10, 10, 'up'], [68, 88, 8, 10, 'down'],
+  [66, 94, 7, 8, 'up'], [72, 91, 6, 8, 'up'], [70, 96, 5, 7, 'down'],
 ];
 
-function Logo() {
-  return <div className="brand-mark"><CandlestickChart size={27} strokeWidth={2.3}/><span>Candle<span className="green">X</span></span></div>;
+const forexAssets = ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD', 'USD/CHF'];
+const otcAssets = ['EUR/USD OTC', 'GBP/USD OTC', 'USD/JPY OTC', 'AUD/USD OTC', 'USD/BRL OTC'];
+
+function Brand() {
+  return (
+    <a className="brand" href="#top" aria-label="CandleX início">
+      <span className="brand-symbol"><CandlestickChart size={20} strokeWidth={2.2} /></span>
+      <span className="brand-word">CANDLE<span>X</span></span>
+      <span className="brand-edition">MARKET LAB</span>
+    </a>
+  );
 }
 
 function App() {
-  const [marketType, setMarketType] = useState('OTC');
+  const [market, setMarket] = useState<'Forex' | 'OTC'>('OTC');
   const [asset, setAsset] = useState('EUR/USD OTC');
-  const [period, setPeriod] = useState('5s');
-  const availableAssets = marketType === 'OTC' ? otcAssets : regularAssets;
-  const [active, setActive] = useState('Dashboard');
-  const [mobileMenu, setMobileMenu] = useState(false);
+  const [timeframe, setTimeframe] = useState('5s');
+  const [mobileNav, setMobileNav] = useState(false);
+  const assets = market === 'OTC' ? otcAssets : forexAssets;
 
-  const nav = [
-    { label: 'Dashboard', icon: LayoutDashboard },
-    { label: 'Análise ao vivo', icon: Activity },
-    { label: 'Sinais', icon: Target },
-    { label: 'Estratégias', icon: SlidersHorizontal },
-    { label: 'Backtest', icon: BarChart3 },
-    { label: 'Desempenho', icon: Gauge },
-  ];
+  const changeMarket = (next: 'Forex' | 'OTC') => {
+    setMarket(next);
+    setAsset(next === 'OTC' ? otcAssets[0] : forexAssets[0]);
+  };
 
   return (
-    <div className="app-shell">
-      <aside className={`sidebar ${mobileMenu ? 'sidebar-open' : ''}`}>
-        <div className="sidebar-top">
-          <Logo />
-          <button className="icon-button mobile-close" onClick={() => setMobileMenu(false)} aria-label="Fechar menu"><X size={19}/></button>
-        </div>
-        <div className="workspace-label">WORKSPACE</div>
-        <nav className="nav-list">
-          {nav.map(({ label, icon: Icon }) => (
-            <button key={label} className={`nav-item ${active === label ? 'active' : ''}`} onClick={() => { setActive(label); setMobileMenu(false); }}>
-              <Icon size={18}/><span>{label}</span>
-              {label === 'Análise ao vivo' && <span className="live-dot"/>}
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="nav-divider"/>
-          <button className="nav-item" onClick={() => setActive('Configurações')}><Settings size={18}/><span>Configurações</span></button>
-          <button className="nav-item" onClick={() => setActive('Ajuda')}><CircleHelp size={18}/><span>Central de ajuda</span></button>
-          <div className="profile-card">
-            <div className="avatar">CX</div>
-            <div><strong>Meu workspace</strong><small>Plano inicial</small></div>
-            <ChevronDown size={15} className="muted"/>
+    <div className="site-shell" id="top">
+      <header className="masthead">
+        <div className="masthead-inner">
+          <Brand />
+          <button className="mobile-nav-toggle" onClick={() => setMobileNav(!mobileNav)} aria-label="Abrir navegação">
+            {mobileNav ? <X size={19} /> : <Menu size={19} />}
+          </button>
+          <nav className={mobileNav ? 'main-nav nav-open' : 'main-nav'}>
+            <a className="nav-link active" href="#mercado" onClick={() => setMobileNav(false)}>Terminal</a>
+            <a className="nav-link" href="#scanner" onClick={() => setMobileNav(false)}>Scanner</a>
+            <a className="nav-link" href="#intelligence" onClick={() => setMobileNav(false)}>Intelligence</a>
+            <a className="nav-link" href="#journal" onClick={() => setMobileNav(false)}>Diário</a>
+          </nav>
+          <div className="masthead-meta">
+            <span className="environment"><i /> AMBIENTE SIMULADO</span>
+            <span className="edition-date">01 DEZ 2026</span>
           </div>
         </div>
-      </aside>
+      </header>
 
-      {mobileMenu && <button className="scrim" onClick={() => setMobileMenu(false)} aria-label="Fechar menu"/>}
-
-      <main className="main-content">
-        <header className="topbar">
-          <div className="topbar-left">
-            <button className="icon-button mobile-menu" onClick={() => setMobileMenu(true)} aria-label="Abrir menu"><Menu size={20}/></button>
-            <div><div className="eyebrow">MARKET INTELLIGENCE</div><h1>{active}</h1></div>
+      <main className="workspace">
+        <section className="intro" id="mercado">
+          <div className="intro-copy">
+            <div className="kicker"><span>01</span> / OBSERVATÓRIO DE MERCADO</div>
+            <h1>Leia o ritmo.<br /><em>Não adivinhe.</em></h1>
+            <p>Uma estação de análise para observar preço, contexto e comportamento dos candles antes de qualquer decisão.</p>
           </div>
-          <div className="topbar-actions">
-            <div className="connection"><span className="status-dot"/> Ambiente de demonstração</div>
-            <button className="icon-button notification" aria-label="Notificações"><Bell size={18}/><i/></button>
-            <div className="avatar small-avatar">CX</div>
-          </div>
-        </header>
-
-        <section className="welcome-row">
-          <div><h2>Visão geral do mercado</h2><p>Acompanhe os dados e valide suas estratégias com disciplina.</p></div>
-          <div className="demo-tag"><ShieldCheck size={15}/> MODO SIMULADO</div>
-        </section>
-
-        <section className="control-row">
-          <div className="control-group">
-            <label>MERCADO</label>
-            <div className="select-wrap"><select value={marketType} onChange={e => { const next = e.target.value; setMarketType(next); setAsset(next === 'OTC' ? otcAssets[0] : regularAssets[0]); }}><option value="Forex">Forex</option><option value="OTC">OTC</option></select><ChevronDown size={15}/></div>
-          </div>
-          <div className="control-group">
-            <label>ATIVO</label>
-            <div className="select-wrap"><select value={asset} onChange={e => setAsset(e.target.value)}>{availableAssets.map(a => <option key={a}>{a}</option>)}</select><ChevronDown size={15}/></div>
-          </div>
-          <div className="control-group">
-            <label>INTERVALO</label>
-            <div className="period-switch">{['5s', '15s', '1m'].map(p => <button key={p} className={period === p ? 'selected' : ''} onClick={() => setPeriod(p)}>{p}</button>)}</div>
-          </div>
-          <div className="market-status"><span className="status-dot"/> Dados demonstrativos</div>
-        </section>
-
-        <section className="metric-grid">
-          <Metric label="ATIVO SELECIONADO" value={asset} detail={`Opções binárias · ${marketType}`} icon={<CandlestickChart/>}/>
-          <Metric label="TIMEFRAME" value={period} detail="Intervalo de análise" icon={<Clock3/>}/>
-          <Metric label="SINAIS VALIDADOS" value="—" detail="Aguardando dados reais" icon={<Target/>}/>
-          <Metric label="TAXA DE ACERTO" value="—" detail="Sem histórico validado" icon={<Gauge/>}/>
-        </section>
-
-        <section className="analysis-grid">
-          <div className="panel chart-panel">
-            <div className="panel-heading">
-              <div><h3><LineChart size={17}/> Gráfico de candles</h3><p>{asset} <span className="muted">·</span> {marketType} <span className="muted">·</span> {period}</p></div>
-              <div className="chart-legend"><span className="legend-up"/> Alta <span className="legend-down"/> Baixa</div>
+          <div className="intro-aside">
+            <div className="aside-orbit">
+              <div className="orbit-ring ring-one" />
+              <div className="orbit-ring ring-two" />
+              <div className="orbit-core"><CandlestickChart size={29} /></div>
+              <span className="orbit-point point-a" />
+              <span className="orbit-point point-b" />
             </div>
-            <div className="chart-area">
-              <div className="chart-grid">
-                {[0,1,2,3,4].map(i => <div key={i} className="grid-line"><span>{(1.0870 - i * 0.0002).toFixed(5)}</span></div>)}
+            <div className="aside-caption"><span>PRECISÃO SOBRE PRESSA</span><strong>5s <small>EXPIRAÇÃO-ALVO</small></strong></div>
+          </div>
+        </section>
+
+        <section className="market-controls" aria-label="Configuração de mercado">
+          <div className="control-market">
+            <span className="control-label">MERCADO</span>
+            <div className="market-toggle">
+              <button className={market === 'Forex' ? 'chosen' : ''} onClick={() => changeMarket('Forex')}>Forex</button>
+              <button className={market === 'OTC' ? 'chosen' : ''} onClick={() => changeMarket('OTC')}>OTC</button>
+            </div>
+          </div>
+          <div className="control-asset">
+            <span className="control-label">ATIVO EM OBSERVAÇÃO</span>
+            <div className="asset-select-wrap">
+              <select value={asset} onChange={e => setAsset(e.target.value)} aria-label="Selecionar ativo">
+                {assets.map(item => <option key={item} value={item}>{item}</option>)}
+              </select>
+              <ChevronDown size={15} />
+            </div>
+          </div>
+          <div className="control-time">
+            <span className="control-label">PERÍODO DO CANDLE</span>
+            <div className="time-options">
+              {['5s', '15s', '1m', '5m'].map(item => (
+                <button key={item} className={timeframe === item ? 'chosen' : ''} onClick={() => setTimeframe(item)}>{item}</button>
+              ))}
+            </div>
+          </div>
+          <div className="feed-status"><span className="feed-status-dot" /><span>FEED NÃO CONECTADO</span></div>
+        </section>
+
+        <section className="primary-grid">
+          <article className="chart-board">
+            <div className="chart-header">
+              <div>
+                <div className="kicker"><span>02</span> / PRICE ACTION</div>
+                <div className="asset-heading">{asset}<span className="asset-type">{market}</span></div>
+                <div className="quote-line"><strong>—.———</strong><span><CircleDot size={12} /> Cotação indisponível</span></div>
               </div>
-              <div className="candles">
-                {candles.map(([top, body, wick, height, direction], i) => (
-                  <div className="candle-slot" key={i}>
-                    <span className={`wick ${direction}`} style={{top: `${top}%`, height: `${height}%`}}/>
-                    <span className={`body ${direction}`} style={{top: `${body}%`, height: `${Math.max(5, height - wick)}%`}}/>
+              <div className="chart-tools">
+                <span className="chart-tool-label">TIMEFRAME</span>
+                <div className="time-options compact">
+                  {['5s', '15s', '1m'].map(item => (
+                    <button key={item} className={timeframe === item ? 'chosen' : ''} onClick={() => setTimeframe(item)}>{item}</button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="chart-stage">
+              <div className="chart-watermark">CANDLE<span>X</span></div>
+              <div className="chart-grid-lines">
+                {[0, 1, 2, 3, 4, 5].map(i => <div className="chart-grid-line" key={i}><span>{(1.0878 - i * 0.0002).toFixed(5)}</span></div>)}
+              </div>
+              <div className="candle-field">
+                {candles.map(([wickTop, bodyTop, wickHeight, bodyHeight, direction], i) => (
+                  <div className="candle-unit" key={i}>
+                    <span className={`candle-wick ${direction}`} style={{ top: `${wickTop}%`, height: `${wickHeight}%` }} />
+                    <span className={`candle-body ${direction}`} style={{ top: `${bodyTop}%`, height: `${bodyHeight}%` }} />
                   </div>
                 ))}
               </div>
-              <div className="time-axis"><span>10:24:30</span><span>10:24:40</span><span>10:24:50</span><span>10:25:00</span></div>
+              <div className="chart-axis">
+                <span>10:24:30</span><span>10:24:40</span><span>10:24:50</span><span>10:25:00</span>
+              </div>
+              <div className="chart-sim-tag"><span /> VISUALIZAÇÃO ILUSTRATIVA</div>
             </div>
-            <div className="chart-foot"><span><i className="legend-up"/> Visual ilustrativo — não representa cotação ao vivo</span><span>Fonte de dados: não conectada</span></div>
-          </div>
+            <div className="chart-legend-row">
+              <span><i className="legend-bull" /> Candle de alta</span>
+              <span><i className="legend-bear" /> Candle de baixa</span>
+              <span className="chart-disclaimer">Gráfico cenográfico · sem cotação em tempo real</span>
+            </div>
+          </article>
 
-          <div className="panel signal-panel">
-            <div className="panel-heading"><div><h3><Sparkles size={17}/> Central de análise</h3><p>Leitura das condições atuais</p></div><span className="pending-pill">PENDENTE</span></div>
-            <div className="signal-empty">
-              <div className="signal-icon"><Activity size={25}/></div>
-              <h4>Nenhum sinal confirmado</h4>
-              <p>Conecte uma fonte de cotações e valide os critérios da estratégia para liberar análises.</p>
-              <span className="wait-label">AGUARDANDO DADOS REAIS</span>
+          <aside className="intelligence-board" id="intelligence">
+            <div className="intel-topline"><span><Sparkles size={14} /> CANDLEX INTELLIGENCE</span><span className="intel-version">CX / 01</span></div>
+            <div className="intel-graphic">
+              <div className="intel-orbit orbit-outer" />
+              <div className="intel-orbit orbit-inner" />
+              <div className="intel-core"><Bot size={28} /></div>
+              <span className="intel-spark spark-one" /><span className="intel-spark spark-two" /><span className="intel-spark spark-three" />
             </div>
-            <div className="signal-meta"><span>Expiração pretendida</span><strong>5 segundos</strong></div>
-            <div className="signal-meta"><span>Execução automática</span><strong className="muted">Desativada</strong></div>
+            <div className="intel-copy">
+              <div className="intel-state"><span /> CAMADA DE IA EM PREPARAÇÃO</div>
+              <h2>Contexto antes<br />do sinal.</h2>
+              <p>O agente vai interpretar os dados do motor CandleX, explicar confluências e apontar quando o cenário não oferecer qualidade suficiente.</p>
+            </div>
+            <div className="intel-checks">
+              <div><span>Leitura de tendência</span><b>Aguardando feed</b></div>
+              <div><span>Confluência técnica</span><b>Aguardando feed</b></div>
+              <div><span>Explicação do cenário</span><b>IA / n8n planejado</b></div>
+            </div>
+            <div className="intel-foot"><ShieldCheck size={14} /> Sem promessas de acerto. Sem sinais inventados.</div>
+          </aside>
+        </section>
+
+        <section className="readout-strip" id="scanner">
+          <div className="readout-heading"><span className="kicker"><span>03</span> / MARKET READOUT</span><span className="readout-state">AGUARDANDO DADOS REAIS</span></div>
+          <div className="readout-items">
+            <Readout label="TENDÊNCIA" value="Sem leitura" icon={<TrendingUp size={16} />} />
+            <Readout label="VOLATILIDADE" value="Não calculada" icon={<Waves size={16} />} />
+            <Readout label="MOMENTUM" value="Sem leitura" icon={<Zap size={16} />} />
+            <Readout label="SINAL VALIDADO" value="—" icon={<Target size={16} />} />
           </div>
         </section>
 
-        <section className="bottom-grid">
-          <div className="panel">
-            <div className="panel-heading"><div><h3><Activity size={17}/> Indicadores de mercado</h3><p>Resumo técnico demonstrativo</p></div></div>
-            <div className="indicator-list">
-              <Indicator name="Tendência" value="Sem leitura" state="neutral"/>
-              <Indicator name="Volatilidade" value="Sem leitura" state="neutral"/>
-              <Indicator name="Momentum" value="Sem leitura" state="neutral"/>
-              <Indicator name="Suporte / resistência" value="Não calculado" state="neutral"/>
+        <section className="lower-grid" id="journal">
+          <article className="journal-board">
+            <div className="section-heading">
+              <div><div className="kicker"><span>04</span> / TRADE JOURNAL</div><h3>Registro de leitura</h3></div>
+              <span className="empty-counter">0 EVENTOS</span>
             </div>
-          </div>
-          <div className="panel">
-            <div className="panel-heading"><div><h3><BarChart3 size={17}/> Desempenho</h3><p>Resultados após backtesting</p></div></div>
-            <div className="empty-performance"><div className="empty-bars"><span/><span/><span/><span/><span/><span/><span/></div><strong>Sem resultados disponíveis</strong><p>Execute um backtest com dados históricos para visualizar métricas confiáveis.</p></div>
-          </div>
+            <div className="journal-empty">
+              <div className="journal-mark"><BarChart3 size={20} /></div>
+              <div><strong>Seu histórico começa com dados confiáveis.</strong><p>As leituras e resultados aparecerão aqui depois da conexão com uma fonte de mercado e da validação das estratégias.</p></div>
+            </div>
+          </article>
+          <article className="method-board">
+            <div className="kicker"><span>05</span> / MÉTODO</div>
+            <h3>Primeiro observar.<br /><em>Depois validar.</em></h3>
+            <p>O CandleX separa análise, confirmação e execução. O sistema não deve transformar ruído de mercado em oportunidade.</p>
+            <a href="#mercado" className="method-link">VOLTAR AO TERMINAL <ArrowUpRight size={14} /></a>
+          </article>
         </section>
 
-        <footer><span>© 2026 CandleX <b>·</b> Smart Candle Analytics</span><span><ShieldCheck size={14}/> Ferramenta analítica — não é recomendação financeira.</span></footer>
+        <footer className="site-footer">
+          <Brand />
+          <span>FERRAMENTA DE ESTUDO E ANÁLISE · NÃO É RECOMENDAÇÃO FINANCEIRA</span>
+          <span>© 2026 CANDLEX</span>
+        </footer>
       </main>
     </div>
   );
 }
 
-function Metric({ label, value, detail, icon }: { label: string; value: string; detail: string; icon: React.ReactNode }) {
-  return <div className="metric-card"><div className="metric-top"><span>{label}</span><div className="metric-icon">{icon}</div></div><strong>{value}</strong><small>{detail}</small></div>;
-}
-
-function Indicator({ name, value, state }: { name: string; value: string; state: string }) {
-  return <div className="indicator-row"><span>{name}</span><span className={`indicator-value ${state}`}><i/>{value}</span></div>;
+function Readout({ label, value, icon }: { label: string; value: string; icon: React.ReactNode }) {
+  return <div className="readout-item"><div className="readout-icon">{icon}</div><div><span>{label}</span><strong>{value}</strong></div></div>;
 }
 
 export default App;
