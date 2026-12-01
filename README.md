@@ -1,18 +1,43 @@
 # CandleX — Smart Candle Analytics
 
-Plataforma web de análise para opções binárias, com suporte planejado a ativos Forex e OTC e foco inicial em candles de 5 segundos. O usuário analisa os sinais e realiza qualquer entrada manualmente na própria plataforma.
+Plataforma de análise para opções binárias com foco em Forex e OTC. O usuário recebe leituras técnicas e realiza qualquer entrada manualmente.
 
-## Estado atual
+## Funcionalidades implementadas
 
-Esta primeira entrega contém a estrutura do frontend e um dashboard demonstrativo. **Ainda não há conexão com corretora, feed de cotações, sinais reais, previsões ou execução de operações.** O gráfico é ilustrativo e os indicadores ficam sem valores até a integração de dados e validação.
+- Importação local de CSV com observações de preço e timestamp.
+- Agregação de observações em candles OHLC por período selecionado.
+- Indicadores EMA 9, EMA 21, RSI 14 e momentum de três candles.
+- Motor heurístico de leitura: CALL, PUT ou AGUARDAR.
+- Índice de confluência técnica explicável (não é probabilidade de acerto).
+- Diário local de sinais com marcação manual WIN, LOSS ou IGNORAR.
+- Interface responsiva com tema escuro.
 
-## Escopo do produto
+## Formato de dados aceito
 
-- Mercados-alvo: Forex e OTC.
-- Sinais informativos: CALL, PUT e AGUARDAR.
-- Expiração inicial em estudo: 5 segundos.
-- Sem login na corretora e sem execução automática de operações.
-- Forex e OTC devem ser tratados como feeds distintos e validados separadamente; não presumir que cotações de terceiros reproduzem exatamente os preços de liquidação da Quotex.
+CSV com cabeçalho:
+
+```csv
+timestamp,price
+2026-12-01T10:00:00Z,1.08520
+2026-12-01T10:00:01Z,1.08524
+2026-12-01T10:00:02Z,1.08518
+```
+
+Também aceita timestamp Unix em segundos ou milissegundos e separador ponto e vírgula. A coluna de preço pode se chamar `price` ou `close`. Para formar candles de 5 segundos úteis, forneça observações de preço com frequência suficiente. São necessários pelo menos 22 candles para o motor emitir CALL ou PUT; antes disso, ele retorna AGUARDAR.
+
+## Estado da integração de mercado
+
+**Ainda não existe feed de cotações em tempo real conectado.** O CSV é uma entrada manual para testar e utilizar o motor com dados históricos ou exportados. Os dados importados não são tratados como cotações atuais.
+
+A Quotex não publica uma API oficial para desenvolvedores. Qualquer feed de terceiros precisa ser identificado como independente, validado contra a plataforma e integrado no backend, sem compartilhar login, senha ou token de sessão da corretora.
+
+## Segurança e escopo
+
+- Sem login na corretora.
+- Sem envio de ordens ou execução automática.
+- Sem promessas de rentabilidade.
+- O índice de confluência é uma pontuação interna de regras técnicas, não uma taxa de acerto nem uma probabilidade calibrada.
+- OTC é um mercado de cotações próprias da plataforma; não deve ser confundido com o mercado Forex interbancário.
 
 ## Stack
 
@@ -36,12 +61,8 @@ npm run build
 
 ## Próximas etapas
 
-1. Definir uma fonte de dados de mercado autorizada e confiável.
-2. Implementar ingestão e normalização de ticks/candles, incluindo timestamps e latência.
-3. Construir indicadores e regras transparentes para CALL, PUT e AGUARDAR.
-4. Criar backtesting com custos, payout, latência e validação fora da amostra.
-5. Exibir métricas com amostra, período e metodologia; nunca apresentar estimativas como resultados comprovados.
-
-## Aviso
-
-O CandleX é uma ferramenta de análise e pesquisa. Não garante resultados e não constitui recomendação financeira. A interface inicial opera apenas com dados demonstrativos.
+1. Validar uma fonte de cotações Forex e OTC compatível com o CandleX.
+2. Criar um backend seguro para credenciais do provedor e streaming de ticks.
+3. Implementar análise contínua em tempo real e sincronização de relógio.
+4. Criar backtesting com metodologia, amostra e resultados verificáveis.
+5. Só depois adicionar a camada explicativa de IA via n8n.
