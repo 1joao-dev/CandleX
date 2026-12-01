@@ -28,13 +28,9 @@ function parseTimestamp(value: string): number {
   return Number.isFinite(parsed) ? parsed : NaN;
 }
 
-/**
- * Accepts tick CSV (timestamp,price) or OHLC CSV
- * (timestamp,open,high,low,close[,volume]).
- * Header names are detected when present.
- */
+/** Accepts timestamped price observations: timestamp,price (or timestamp,close). */
 export function parseMarketCsv(text: string): { ticks: Tick[]; errors: string[] } {
-  const lines = text.replace(/^\\uFEFF/, '').split(/\\r?\\n/).filter(line => line.trim());
+  const lines = text.replace(/^\uFEFF/, '').split(/\\r?\\n/).filter(line => line.trim());
   if (lines.length < 2) return { ticks: [], errors: ['O CSV precisa conter cabeçalho e pelo menos uma linha de dados.'] };
 
   const delimiter = lines[0].includes(';') ? ';' : ',';
