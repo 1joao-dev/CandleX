@@ -1,36 +1,23 @@
-import { useState } from 'react';
+import { useMemo, useRef, useState, useEffect } from 'react';
 import {
   Activity, ArrowDownRight, ArrowUpRight, BarChart3, Bot, CandlestickChart,
-  ChevronDown, CircleDot, Clock3, Compass, Menu, Radio, ScanSearch,
-  ShieldCheck, Sparkles, Target, TrendingUp, Waves, X, Zap,
+  ChevronDown, CircleDot, Clock3, Menu, ShieldCheck, Sparkles, Target,
+  TrendingUp, Waves, X, Zap, Upload, FileSpreadsheet, CheckCircle2,
 } from 'lucide-react';
-
-type Candle = [number, number, number, number, 'up' | 'down'];
-
-const candles: Candle[] = [
-  [8, 18, 72, 18, 'up'], [14, 25, 64, 22, 'down'], [11, 30, 69, 17, 'up'],
-  [18, 38, 57, 21, 'up'], [20, 34, 62, 18, 'down'], [16, 42, 60, 24, 'down'],
-  [25, 39, 56, 19, 'up'], [21, 48, 54, 18, 'up'], [28, 45, 51, 22, 'down'],
-  [26, 54, 48, 18, 'up'], [32, 49, 45, 23, 'down'], [29, 58, 44, 17, 'up'],
-  [36, 55, 42, 19, 'up'], [34, 63, 39, 20, 'down'], [40, 59, 37, 18, 'up'],
-  [38, 68, 35, 17, 'down'], [45, 63, 32, 20, 'up'], [42, 72, 30, 16, 'up'],
-  [49, 68, 27, 18, 'down'], [46, 78, 24, 15, 'up'], [54, 73, 22, 17, 'down'],
-  [51, 82, 20, 14, 'up'], [58, 78, 17, 15, 'up'], [56, 87, 14, 12, 'down'],
-  [63, 83, 12, 13, 'up'], [60, 91, 10, 10, 'up'], [68, 88, 8, 10, 'down'],
-  [66, 94, 7, 8, 'up'], [72, 91, 6, 8, 'up'], [70, 96, 5, 7, 'down'],
-];
+import { analyzeCandles, buildCandles, parseMarketCsv, type Candle, type Tick } from './lib/engine';
 
 const forexAssets = ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD', 'USD/CHF'];
 const otcAssets = ['EUR/USD OTC', 'GBP/USD OTC', 'USD/JPY OTC', 'AUD/USD OTC', 'USD/BRL OTC'];
+const intervals: Record<string, number> = { '5s': 5, '15s': 15, '1m': 60, '5m': 300 };
+
+type JournalItem = { id: string; asset: string; market: string; direction: string; at: number; result: 'WIN' | 'LOSS' | 'SKIP' | 'PENDING' };
 
 function Brand() {
-  return (
-    <a className="brand" href="#top" aria-label="CandleX início">
-      <span className="brand-symbol"><CandlestickChart size={20} strokeWidth={2.2} /></span>
-      <span className="brand-word">CANDLE<span>X</span></span>
-      <span className="brand-edition">MARKET LAB</span>
-    </a>
-  );
+  return <a className="brand" href="#top" aria-label="CandleX início">
+    <span className="brand-symbol"><CandlestickChart size={20} strokeWidth={2.2} /></span>
+    <span className="brand-word">CANDLE<span>X</span></span>
+    <span className="brand-edition">MARKET LAB</span>
+  </a>;
 }
 
 function App() {
@@ -38,12 +25,74 @@ function App() {
   const [asset, setAsset] = useState('EUR/USD OTC');
   const [timeframe, setTimeframe] = useState('5s');
   const [mobileNav, setMobileNav] = useState(false);
+  const [ticks, setTicks] = useState<Tick[]>([]);
+  const [fileName, setFileName] = useState('');
+  const [importError, setImportError] = useState('');
+  const [importNotice, setImportNotice] = useState('');
+  const [journal, setJournal] = useState<JournalItem[]>([]);
+  const fileRef = useRef<HTMLInputElement>(null);
   const assets = market === 'OTC' ? otcAssets : forexAssets;
+  const candles = useMemo(() => buildCandles(ticks, intervals[timeframe]), [ticks, timeframe]);
+  const signal = useMemo(() => analyzeCandles(candles), [candles]);
+  const latestPrice = ticks.length ? ticks[ticks.length - 1].price : null;
+  const chartCandles = candles.slice(-32);
+  const priceRange = chartCandles.length
+    ? { min: Math.min(...chartCandles.map(c => c.low)), max: Math.max(...chartCandles.map(c => c.high)) }
+    : { min: 0, max: 1 };
+  const range = Math.max(priceRange.max - priceRange.min, Math.abs(priceRange.max) * 0.00001, 0.0000001);
+  const priceDigits = market === 'OTC' && asset.includes('JPY') ? 3 : 5;
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('candlex-journal');
+      if (saved) setJournal(JSON.parse(saved) as JournalItem[]);
+    } catch { /* Ignore invalid local journal data. */ }
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('candlex-journal', JSON.stringify(journal));
+  }, [journal]);
 
   const changeMarket = (next: 'Forex' | 'OTC') => {
     setMarket(next);
     setAsset(next === 'OTC' ? otcAssets[0] : forexAssets[0]);
   };
+
+  const importFile = async (file?: File) => {
+    if (!file) return;
+    setImportError('');
+    setImportNotice('');
+    try {
+      const parsed = parseMarketCsv(await file.text());
+      if (!parsed.ticks.length) {
+        setImportError(parsed.errors[0] || 'Não foi possível ler os dados deste arquivo.');
+        return;
+      }
+      setTicks(parsed.ticks);
+      setFileName(file.name);
+      setImportNotice(`${parsed.ticks.length.toLocaleString('pt-BR')} registros importados · ${buildCandles(parsed.ticks, intervals[timeframe]).length} candles no período selecionado.`);
+      if (parsed.errors.length) setImportError(parsed.errors.join(' '));
+    } catch {
+      setImportError('Falha ao abrir o arquivo. Verifique se é um CSV válido.');
+    }
+  };
+
+  const registerSignal = () => {
+    if (signal.direction === 'AGUARDAR') return;
+    const item: JournalItem = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      asset, market, direction: signal.direction, at: Date.now(), result: 'PENDING',
+    };
+    setJournal(current => [item, ...current].slice(0, 30));
+  };
+
+  const setResult = (id: string, result: JournalItem['result']) => {
+    setJournal(current => current.map(item => item.id === id ? { ...item, result } : item));
+  };
+
+  const formatTime = (value: number) => new Date(value).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const formatPrice = (value: number) => value.toFixed(priceDigits);
+  const signalClass = signal.direction.toLowerCase();
 
   return (
     <div className="site-shell" id="top">
@@ -60,8 +109,8 @@ function App() {
             <a className="nav-link" href="#journal" onClick={() => setMobileNav(false)}>Diário</a>
           </nav>
           <div className="masthead-meta">
-            <span className="environment"><i /> AMBIENTE SIMULADO</span>
-            <span className="edition-date">01 DEZ 2026</span>
+            <span className="environment"><i /> {ticks.length ? 'DADOS IMPORTADOS' : 'SEM FONTE DE DADOS'}</span>
+            <span className="edition-date">CANDLEX / 01</span>
           </div>
         </div>
       </header>
@@ -71,17 +120,15 @@ function App() {
           <div className="intro-copy">
             <div className="kicker"><span>01</span> / OBSERVATÓRIO DE MERCADO</div>
             <h1>Leia o ritmo.<br /><em>Não adivinhe.</em></h1>
-            <p>Uma estação de análise para observar preço, contexto e comportamento dos candles antes de qualquer decisão.</p>
+            <p>Análise técnica baseada nos dados que você importar. Sem cotações inventadas e sem execução automática.</p>
           </div>
           <div className="intro-aside">
             <div className="aside-orbit">
-              <div className="orbit-ring ring-one" />
-              <div className="orbit-ring ring-two" />
+              <div className="orbit-ring ring-one" /><div className="orbit-ring ring-two" />
               <div className="orbit-core"><CandlestickChart size={29} /></div>
-              <span className="orbit-point point-a" />
-              <span className="orbit-point point-b" />
+              <span className="orbit-point point-a" /><span className="orbit-point point-b" />
             </div>
-            <div className="aside-caption"><span>PRECISÃO SOBRE PRESSA</span><strong>5s <small>EXPIRAÇÃO-ALVO</small></strong></div>
+            <div className="aside-caption"><span>EXPIRAÇÃO-ALVO</span><strong>5s <small>ENTRADA MANUAL</small></strong></div>
           </div>
         </section>
 
@@ -98,19 +145,28 @@ function App() {
             <div className="asset-select-wrap">
               <select value={asset} onChange={e => setAsset(e.target.value)} aria-label="Selecionar ativo">
                 {assets.map(item => <option key={item} value={item}>{item}</option>)}
-              </select>
-              <ChevronDown size={15} />
+              </select><ChevronDown size={15} />
             </div>
           </div>
           <div className="control-time">
             <span className="control-label">PERÍODO DO CANDLE</span>
             <div className="time-options">
-              {['5s', '15s', '1m', '5m'].map(item => (
-                <button key={item} className={timeframe === item ? 'chosen' : ''} onClick={() => setTimeframe(item)}>{item}</button>
-              ))}
+              {Object.keys(intervals).map(item => <button key={item} className={timeframe === item ? 'chosen' : ''} onClick={() => setTimeframe(item)}>{item}</button>)}
             </div>
           </div>
-          <div className="feed-status"><span className="feed-status-dot" /><span>FEED NÃO CONECTADO</span></div>
+          <div className="feed-status"><span className="feed-status-dot" /><span>{ticks.length ? 'ARQUIVO LOCAL' : 'FEED NÃO CONECTADO'}</span></div>
+        </section>
+
+        <section className="data-import-panel">
+          <div className="import-copy">
+            <div className="import-icon"><FileSpreadsheet size={18} /></div>
+            <div><strong>Alimente o motor de análise</strong><p>Importe um CSV de ticks (timestamp, price) ou candles OHLC (timestamp, open, high, low, close).</p></div>
+          </div>
+          <input ref={fileRef} className="file-input-hidden" type="file" accept=".csv,text/csv" onChange={e => importFile(e.target.files?.[0])} />
+          <button className="import-button" onClick={() => fileRef.current?.click()}><Upload size={15} /> Importar CSV</button>
+          {fileName && <span className="import-file"><CheckCircle2 size={13} /> {fileName}</span>}
+          {importNotice && <div className="import-message success-message">{importNotice}</div>}
+          {importError && <div className="import-message error-message">{importError}</div>}
         </section>
 
         <section className="primary-grid">
@@ -119,90 +175,94 @@ function App() {
               <div>
                 <div className="kicker"><span>02</span> / PRICE ACTION</div>
                 <div className="asset-heading">{asset}<span className="asset-type">{market}</span></div>
-                <div className="quote-line"><strong>—.———</strong><span><CircleDot size={12} /> Cotação indisponível</span></div>
+                <div className="quote-line">
+                  <strong>{latestPrice === null ? '—.———' : formatPrice(latestPrice)}</strong>
+                  <span><CircleDot size={12} /> {ticks.length ? `${ticks.length.toLocaleString('pt-BR')} pontos carregados` : 'Aguardando dados'}</span>
+                </div>
               </div>
               <div className="chart-tools">
                 <span className="chart-tool-label">TIMEFRAME</span>
                 <div className="time-options compact">
-                  {['5s', '15s', '1m'].map(item => (
-                    <button key={item} className={timeframe === item ? 'chosen' : ''} onClick={() => setTimeframe(item)}>{item}</button>
-                  ))}
+                  {['5s', '15s', '1m'].map(item => <button key={item} className={timeframe === item ? 'chosen' : ''} onClick={() => setTimeframe(item)}>{item}</button>)}
                 </div>
               </div>
             </div>
             <div className="chart-stage">
-              <div className="chart-watermark">CANDLE<span>X</span></div>
-              <div className="chart-grid-lines">
-                {[0, 1, 2, 3, 4, 5].map(i => <div className="chart-grid-line" key={i}><span>{(1.0878 - i * 0.0002).toFixed(5)}</span></div>)}
-              </div>
-              <div className="candle-field">
-                {candles.map(([wickTop, bodyTop, wickHeight, bodyHeight, direction], i) => (
-                  <div className="candle-unit" key={i}>
-                    <span className={`candle-wick ${direction}`} style={{ top: `${wickTop}%`, height: `${wickHeight}%` }} />
-                    <span className={`candle-body ${direction}`} style={{ top: `${bodyTop}%`, height: `${bodyHeight}%` }} />
-                  </div>
-                ))}
-              </div>
-              <div className="chart-axis">
-                <span>10:24:30</span><span>10:24:40</span><span>10:24:50</span><span>10:25:00</span>
-              </div>
-              <div className="chart-sim-tag"><span /> VISUALIZAÇÃO ILUSTRATIVA</div>
+              {chartCandles.length ? <>
+                <div className="chart-grid-lines">
+                  {[0,1,2,3,4,5].map(i => {
+                    const value = priceRange.max - (range * i / 5);
+                    return <div className="chart-grid-line" key={i}><span>{formatPrice(value)}</span></div>;
+                  })}
+                </div>
+                <div className="candle-field live-candle-field">
+                  {chartCandles.map((c: Candle, i) => {
+                    const top = ((priceRange.max - c.high) / range) * 100;
+                    const bottom = ((priceRange.max - c.low) / range) * 100;
+                    const bodyTop = ((priceRange.max - Math.max(c.open, c.close)) / range) * 100;
+                    const bodyBottom = ((priceRange.max - Math.min(c.open, c.close)) / range) * 100;
+                    const up = c.close >= c.open;
+                    return <div className="candle-unit" key={`${c.time}-${i}`}>
+                      <span className={`candle-wick ${up ? 'up' : 'down'}`} style={{ top: `${top}%`, height: `${Math.max(1, bottom - top)}%` }} />
+                      <span className={`candle-body ${up ? 'up' : 'down'}`} style={{ top: `${bodyTop}%`, height: `${Math.max(1.2, bodyBottom - bodyTop)}%` }} />
+                    </div>;
+                  })}
+                </div>
+                <div className="chart-axis"><span>{formatTime(chartCandles[0].time)}</span><span>{formatTime(chartCandles[Math.floor(chartCandles.length / 3)].time)}</span><span>{formatTime(chartCandles[Math.floor(chartCandles.length * 2 / 3)].time)}</span><span>{formatTime(chartCandles[chartCandles.length - 1].time)}</span></div>
+                <div className="chart-sim-tag"><span /> DADOS IMPORTADOS · NÃO É FEED AO VIVO</div>
+              </> : <div className="chart-empty"><CandlestickChart size={34} /><strong>Nenhum candle disponível</strong><span>Importe um CSV para construir o gráfico real a partir dos seus dados.</span></div>}
             </div>
             <div className="chart-legend-row">
-              <span><i className="legend-bull" /> Candle de alta</span>
-              <span><i className="legend-bear" /> Candle de baixa</span>
-              <span className="chart-disclaimer">Gráfico cenográfico · sem cotação em tempo real</span>
+              <span><i className="legend-bull" /> Candle de alta</span><span><i className="legend-bear" /> Candle de baixa</span>
+              <span className="chart-disclaimer">Intervalo selecionado: {timeframe}</span>
             </div>
           </article>
 
           <aside className="intelligence-board" id="intelligence">
-            <div className="intel-topline"><span><Sparkles size={14} /> CANDLEX INTELLIGENCE</span><span className="intel-version">CX / 01</span></div>
-            <div className="intel-graphic">
-              <div className="intel-orbit orbit-outer" />
-              <div className="intel-orbit orbit-inner" />
-              <div className="intel-core"><Bot size={28} /></div>
-              <span className="intel-spark spark-one" /><span className="intel-spark spark-two" /><span className="intel-spark spark-three" />
+            <div className="intel-topline"><span><Sparkles size={14} /> CANDLEX SIGNAL ENGINE</span><span className="intel-version">CX / CORE</span></div>
+            <div className={`signal-emblem ${signalClass}`}>
+              {signal.direction === 'CALL' ? <ArrowUpRight size={31} /> : signal.direction === 'PUT' ? <ArrowDownRight size={31} /> : <Bot size={29} />}
             </div>
             <div className="intel-copy">
-              <div className="intel-state"><span /> CAMADA DE IA EM PREPARAÇÃO</div>
-              <h2>Contexto antes<br />do sinal.</h2>
-              <p>O agente vai interpretar os dados do motor CandleX, explicar confluências e apontar quando o cenário não oferecer qualidade suficiente.</p>
+              <div className="intel-state"><span /> {ticks.length ? 'ANÁLISE CALCULADA' : 'AGUARDANDO DADOS'}</div>
+              <h2 className={`signal-title ${signalClass}`}>{signal.direction}</h2>
+              <p>{signal.reason}</p>
             </div>
-            <div className="intel-checks">
-              <div><span>Leitura de tendência</span><b>Aguardando feed</b></div>
-              <div><span>Confluência técnica</span><b>Aguardando feed</b></div>
-              <div><span>Explicação do cenário</span><b>IA / n8n planejado</b></div>
-            </div>
-            <div className="intel-foot"><ShieldCheck size={14} /> Sem promessas de acerto. Sem sinais inventados.</div>
+            <div className="signal-confidence"><div><span>CONFLUÊNCIA TÉCNICA</span><strong>{signal.confidence ? `${signal.confidence}%` : '—'}</strong></div><div className="confidence-track"><i style={{ width: `${signal.confidence}%` }} /></div><small>Índice heurístico de critérios alinhados; não é probabilidade de acerto.</small></div>
+            <button className="register-signal" disabled={signal.direction === 'AGUARDAR'} onClick={registerSignal}><Target size={15} /> Registrar sinal no diário</button>
+            <div className="intel-foot"><ShieldCheck size={14} /> Você decide e executa qualquer entrada manualmente.</div>
           </aside>
         </section>
 
         <section className="readout-strip" id="scanner">
-          <div className="readout-heading"><span className="kicker"><span>03</span> / MARKET READOUT</span><span className="readout-state">AGUARDANDO DADOS REAIS</span></div>
+          <div className="readout-heading"><span className="kicker"><span>03</span> / MARKET READOUT</span><span className="readout-state">{candles.length} CANDLES · {ticks.length} TICKS</span></div>
           <div className="readout-items">
-            <Readout label="TENDÊNCIA" value="Sem leitura" icon={<TrendingUp size={16} />} />
-            <Readout label="VOLATILIDADE" value="Não calculada" icon={<Waves size={16} />} />
-            <Readout label="MOMENTUM" value="Sem leitura" icon={<Zap size={16} />} />
-            <Readout label="SINAL VALIDADO" value="—" icon={<Target size={16} />} />
+            <Readout label="TENDÊNCIA / EMA 9 × 21" value={signal.emaFast === null || signal.emaSlow === null ? 'Dados insuficientes' : signal.emaFast > signal.emaSlow ? 'Alta' : signal.emaFast < signal.emaSlow ? 'Baixa' : 'Neutra'} icon={<TrendingUp size={16} />} />
+            <Readout label="RSI (14)" value={signal.rsi === null ? '—' : signal.rsi.toFixed(1)} icon={<Waves size={16} />} />
+            <Readout label="MOMENTUM (3 CANDLES)" value={signal.momentum === null ? '—' : signal.momentum > 0 ? 'Positivo' : signal.momentum < 0 ? 'Negativo' : 'Neutro'} icon={<Zap size={16} />} />
+            <Readout label="ÚLTIMO PREÇO" value={latestPrice === null ? '—' : formatPrice(latestPrice)} icon={<Activity size={16} />} />
           </div>
         </section>
 
         <section className="lower-grid" id="journal">
           <article className="journal-board">
             <div className="section-heading">
-              <div><div className="kicker"><span>04</span> / TRADE JOURNAL</div><h3>Registro de leitura</h3></div>
-              <span className="empty-counter">0 EVENTOS</span>
+              <div><div className="kicker"><span>04</span> / TRADE JOURNAL</div><h3>Registro de sinais</h3></div>
+              <span className="empty-counter">{journal.length} REGISTROS</span>
             </div>
-            <div className="journal-empty">
-              <div className="journal-mark"><BarChart3 size={20} /></div>
-              <div><strong>Seu histórico começa com dados confiáveis.</strong><p>As leituras e resultados aparecerão aqui depois da conexão com uma fonte de mercado e da validação das estratégias.</p></div>
-            </div>
+            {journal.length ? <div className="journal-list">
+              {journal.map(item => <div className="journal-row" key={item.id}>
+                <div className="journal-symbol">{item.direction === 'CALL' ? <ArrowUpRight size={17}/> : <ArrowDownRight size={17}/>}</div>
+                <div className="journal-info"><strong>{item.direction} · {item.asset}</strong><span>{item.market} · {formatTime(item.at)}</span></div>
+                {item.result === 'PENDING' ? <div className="journal-actions"><button onClick={() => setResult(item.id,'WIN')}>WIN</button><button onClick={() => setResult(item.id,'LOSS')}>LOSS</button><button onClick={() => setResult(item.id,'SKIP')}>IGNORAR</button></div> : <span className={`journal-result ${item.result.toLowerCase()}`}>{item.result}</span>}
+              </div>)}
+            </div> : <div className="journal-empty"><div className="journal-mark"><BarChart3 size={20} /></div><div><strong>Nenhum sinal registrado.</strong><p>Quando o motor identificar CALL ou PUT, você poderá salvar a leitura e registrar manualmente o resultado.</p></div></div>}
           </article>
           <article className="method-board">
             <div className="kicker"><span>05</span> / MÉTODO</div>
             <h3>Primeiro observar.<br /><em>Depois validar.</em></h3>
-            <p>O CandleX separa análise, confirmação e execução. O sistema não deve transformar ruído de mercado em oportunidade.</p>
-            <a href="#mercado" className="method-link">VOLTAR AO TERMINAL <ArrowUpRight size={14} /></a>
+            <p>O motor usa EMA 9/21, RSI 14, momentum e confirmação do candle. A regra é conservadora: sem confluência, o resultado é AGUARDAR.</p>
+            <p className="method-note">A pontuação de confluência é um critério interno, não uma taxa de acerto medida.</p>
           </article>
         </section>
 
