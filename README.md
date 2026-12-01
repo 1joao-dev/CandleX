@@ -29,7 +29,7 @@ Também aceita timestamp Unix em segundos ou milissegundos e separador ponto e v
 
 **Ainda não existe feed de cotações em tempo real conectado.** O CSV é uma entrada manual para testar e utilizar o motor com dados históricos ou exportados. Os dados importados não são tratados como cotações atuais.
 
-A Quotex não publica uma API oficial para desenvolvedores. Qualquer feed de terceiros precisa ser identificado como independente, validado contra a plataforma e integrado no backend, sem compartilhar login, senha ou token de sessão da corretora.
+A Quotex não publica uma API oficial para desenvolvedores. A OTCharts oferece um feed independente de leitura para Quotex, mas o nível gratuito descrito pelo provedor não inclui transmissão ao vivo; o streaming começa em plano pago. Qualquer feed de terceiros precisa ser identificado como independente e validado contra a plataforma. Nunca compartilhar login, senha ou token de sessão da corretora.
 
 ## Segurança e escopo
 
