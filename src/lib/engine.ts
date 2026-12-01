@@ -34,7 +34,7 @@ export function parseMarketCsv(text: string): { ticks: Tick[]; errors: string[] 
   if (lines.length < 2) return { ticks: [], errors: ['O CSV precisa conter cabeçalho e pelo menos uma linha de dados.'] };
 
   const delimiter = lines[0].includes(';') ? ';' : ',';
-  const first = lines[0].split(delimiter).map(v => v.trim().toLowerCase().replaceAll('"', ''));
+  const first = lines[0].split(delimiter).map(v => v.trim().toLowerCase().replace(/"/g, ''));
   const hasHeader = first.some(v => /time|date|timestamp|price|close/.test(v));
   const rows = hasHeader ? lines.slice(1) : lines;
   const findIndex = (names: string[], fallback: number) => {
