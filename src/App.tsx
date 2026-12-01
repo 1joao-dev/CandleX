@@ -40,7 +40,7 @@ function App() {
     ? { min: Math.min(...chartCandles.map(c => c.low)), max: Math.max(...chartCandles.map(c => c.high)) }
     : { min: 0, max: 1 };
   const range = Math.max(priceRange.max - priceRange.min, Math.abs(priceRange.max) * 0.00001, 0.0000001);
-  const priceDigits = market === 'OTC' && asset.includes('JPY') ? 3 : 5;
+  const priceDigits = asset.includes('JPY') ? 3 : 5;
 
   useEffect(() => {
     try {
@@ -160,7 +160,7 @@ function App() {
         <section className="data-import-panel">
           <div className="import-copy">
             <div className="import-icon"><FileSpreadsheet size={18} /></div>
-            <div><strong>Alimente o motor de análise</strong><p>Importe um CSV de ticks (timestamp, price) ou candles OHLC (timestamp, open, high, low, close).</p></div>
+            <div><strong>Alimente o motor de análise</strong><p>Importe um CSV de observações de preço (timestamp, price), com timestamps frequentes para formar candles de 5 segundos.</p></div>
           </div>
           <input ref={fileRef} className="file-input-hidden" type="file" accept=".csv,text/csv" onChange={e => importFile(e.target.files?.[0])} />
           <div className="import-actions"><a className="template-link" href="/exemplo-ficticio-nao-real.csv" download>Baixar exemplo fictício</a><button className="import-button" onClick={() => fileRef.current?.click()}><Upload size={15} /> Importar CSV</button></div>
