@@ -53,9 +53,23 @@ function App() {
     localStorage.setItem('candlex-journal', JSON.stringify(journal));
   }, [journal]);
 
+  const clearImportedData = () => {
+    setTicks([]);
+    setFileName('');
+    setImportNotice('');
+    setImportError('');
+    if (fileRef.current) fileRef.current.value = '';
+  };
+
+  const changeAsset = (next: string) => {
+    setAsset(next);
+    clearImportedData();
+  };
+
   const changeMarket = (next: 'Forex' | 'OTC') => {
     setMarket(next);
     setAsset(next === 'OTC' ? otcAssets[0] : forexAssets[0]);
+    clearImportedData();
   };
 
   const importFile = async (file?: File) => {
@@ -143,7 +157,7 @@ function App() {
           <div className="control-asset">
             <span className="control-label">ATIVO EM OBSERVAÇÃO</span>
             <div className="asset-select-wrap">
-              <select value={asset} onChange={e => setAsset(e.target.value)} aria-label="Selecionar ativo">
+              <select value={asset} onChange={e => changeAsset(e.target.value)} aria-label="Selecionar ativo">
                 {assets.map(item => <option key={item} value={item}>{item}</option>)}
               </select><ChevronDown size={15} />
             </div>
