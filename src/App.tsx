@@ -6,7 +6,8 @@ import {
   X,
 } from 'lucide-react';
 
-const assets = ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD'];
+const regularAssets = ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD'];
+const otcAssets = ['EUR/USD OTC', 'GBP/USD OTC', 'USD/JPY OTC', 'AUD/USD OTC', 'USD/BRL OTC', 'USD/PKR OTC'];
 const candles = [
   [42, 28, 18, 54, 'up'], [55, 34, 24, 66, 'up'], [48, 20, 16, 60, 'down'],
   [37, 47, 24, 58, 'down'], [44, 26, 19, 56, 'up'], [31, 40, 20, 55, 'down'],
@@ -23,8 +24,10 @@ function Logo() {
 }
 
 function App() {
-  const [asset, setAsset] = useState('EUR/USD');
+  const [marketType, setMarketType] = useState('OTC');
+  const [asset, setAsset] = useState('EUR/USD OTC');
   const [period, setPeriod] = useState('5s');
+  const availableAssets = marketType === 'OTC' ? otcAssets : regularAssets;
   const [active, setActive] = useState('Dashboard');
   const [mobileMenu, setMobileMenu] = useState(false);
 
@@ -87,8 +90,12 @@ function App() {
 
         <section className="control-row">
           <div className="control-group">
+            <label>MERCADO</label>
+            <div className="select-wrap"><select value={marketType} onChange={e => { const next = e.target.value; setMarketType(next); setAsset(next === 'OTC' ? otcAssets[0] : regularAssets[0]); }}><option value="Forex">Forex</option><option value="OTC">OTC</option></select><ChevronDown size={15}/></div>
+          </div>
+          <div className="control-group">
             <label>ATIVO</label>
-            <div className="select-wrap"><select value={asset} onChange={e => setAsset(e.target.value)}>{assets.map(a => <option key={a}>{a}</option>)}</select><ChevronDown size={15}/></div>
+            <div className="select-wrap"><select value={asset} onChange={e => setAsset(e.target.value)}>{availableAssets.map(a => <option key={a}>{a}</option>)}</select><ChevronDown size={15}/></div>
           </div>
           <div className="control-group">
             <label>INTERVALO</label>
@@ -98,7 +105,7 @@ function App() {
         </section>
 
         <section className="metric-grid">
-          <Metric label="ATIVO SELECIONADO" value={asset} detail="Mercado de demonstração" icon={<CandlestickChart/>}/>
+          <Metric label="ATIVO SELECIONADO" value={asset} detail={`Opções binárias · ${marketType}`} icon={<CandlestickChart/>}/>
           <Metric label="TIMEFRAME" value={period} detail="Intervalo de análise" icon={<Clock3/>}/>
           <Metric label="SINAIS VALIDADOS" value="—" detail="Aguardando dados reais" icon={<Target/>}/>
           <Metric label="TAXA DE ACERTO" value="—" detail="Sem histórico validado" icon={<Gauge/>}/>
@@ -107,7 +114,7 @@ function App() {
         <section className="analysis-grid">
           <div className="panel chart-panel">
             <div className="panel-heading">
-              <div><h3><LineChart size={17}/> Gráfico de candles</h3><p>{asset} <span className="muted">·</span> {period}</p></div>
+              <div><h3><LineChart size={17}/> Gráfico de candles</h3><p>{asset} <span className="muted">·</span> {marketType} <span className="muted">·</span> {period}</p></div>
               <div className="chart-legend"><span className="legend-up"/> Alta <span className="legend-down"/> Baixa</div>
             </div>
             <div className="chart-area">
