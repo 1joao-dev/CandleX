@@ -237,3 +237,81 @@ button { cursor: pointer; }
   .site-footer { flex-wrap: wrap; padding: 16px 0; justify-content: flex-start; }
   .site-footer > span:nth-child(2) { width: 100%; order: 3; }
 }
+
+
+/* CandleX dark edition — preserve the editorial identity, change the atmosphere */
+:root {
+  color-scheme: dark;
+  color: #e8ece8;
+  background: #101614;
+  --paper: #101614;
+  --paper-deep: #18211d;
+  --ink: #e8ece8;
+  --ink-soft: #b1bcb5;
+  --muted: #89978f;
+  --line: #293630;
+  --orange: #e87958;
+  --teal: #55c5a5;
+  --teal-soft: #1b3a30;
+}
+body { background: #101614; color: #e8ece8; }
+.masthead { background: rgba(16,22,20,.96); }
+.brand-symbol { color: #101614; background: #e8ece8; }
+.nav-link { color: #929e96; }
+.nav-link:hover, .nav-link.active { color: #f0f3ef; }
+.kicker { color: #89978f; }
+.intro-copy > p { color: #a4b0a8; }
+.orbit-ring { border-color: #405047; }
+.ring-two { border-color: #805343; }
+.orbit-core { color: #0d1713; }
+.control-label, .chart-tool-label { color: #89978f; }
+.market-toggle button, .time-options button { color: #aab5ae; }
+.market-toggle button.chosen { background: #e8ece8; color: #142019; }
+.asset-select-wrap select { color: #edf1ed; }
+.asset-select-wrap select option { background: #18211d; color: #edf1ed; }
+.asset-select-wrap svg { color: #9aa79f; }
+.time-options button.chosen { color: #ff9a7d; background: #402b25; }
+.feed-status { color: #e59a7f; }
+.chart-board { background: #18211d; border-color: #334139; }
+.chart-header { border-color: #334139; }
+.asset-type { color: #72d6b6; background: #1d4034; }
+.quote-line strong, .quote-line span { color: #a2aea6; }
+.time-options.compact { border-color: #405047; }
+.chart-stage { background: linear-gradient(180deg,#18211d 0%,#141c18 100%); }
+.chart-watermark { color: #202c26; }
+.chart-watermark span { color: #3c2b25; }
+.chart-grid-line { border-color: #2b3931; }
+.chart-grid-line span, .chart-axis { color: #849188; }
+.chart-sim-tag { color: #98a49c; }
+.chart-legend-row { border-color: #334139; color: #9aa69e; }
+.chart-disclaimer { color: #7f8d84; }
+.intelligence-board { background: #202a25; color: #edf1ed; border: 1px solid #35443b; }
+.intel-topline { color: #d9e0d9; }
+.intel-version { color: #94a198; }
+.intel-orbit { border-color: #607168; }
+.intel-core { color: #142019; }
+.intel-copy p { color: #b5c0b8; }
+.intel-checks > div { border-color: #ffffff20; color: #bdc8c0; }
+.intel-checks b { color: #f0a28a; }
+.intel-foot { border-color: #ffffff20; color: #9eaaa2; }
+.readout-state { color: #e59a7f; }
+.readout-item span { color: #929f96; }
+.readout-item strong { color: #e8ece8; }
+.journal-board { background: #18211d; border-color: #334139; }
+.empty-counter { color: #929f96; }
+.journal-empty { border-color: #334139; }
+.journal-empty strong { color: #e5ebe6; }
+.journal-empty p { color: #a4b0a8; }
+.journal-mark { background: #1d4034; color: #72d6b6; }
+.method-board { background: #202a25; border: 1px solid #35443b; }
+.method-board::after { color: #29362f; }
+.method-board p { color: #b0bbb3; }
+.method-link { color: #72d6b6; }
+.method-link:hover { color: #ff9a7d; }
+.site-footer { color: #89978f; border-color: #293630; }
+.site-footer .brand-symbol { color: #101614; background: #e8ece8; }
+.site-footer .brand-word { color: #e8ece8; }
+.mobile-nav-toggle { color: #e8ece8; border-color: #405047; }
+@media (max-width: 780px) {
+  .main-nav { background: #101614; border-color: #293630; }
+}
