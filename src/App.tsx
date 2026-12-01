@@ -8,7 +8,7 @@ import {
 
 const regularAssets = ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD'];
 const otcAssets = ['EUR/USD OTC', 'GBP/USD OTC', 'USD/JPY OTC', 'AUD/USD OTC', 'USD/BRL OTC', 'USD/PKR OTC'];
-const candles = [
+const candles: Array<[number, number, number, number, 'up' | 'down']> = [
   [42, 28, 18, 54, 'up'], [55, 34, 24, 66, 'up'], [48, 20, 16, 60, 'down'],
   [37, 47, 24, 58, 'down'], [44, 26, 19, 56, 'up'], [31, 40, 20, 55, 'down'],
   [39, 23, 17, 49, 'up'], [28, 36, 18, 50, 'down'], [35, 18, 14, 45, 'up'],
