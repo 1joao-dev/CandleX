@@ -388,3 +388,11 @@ body { background: #101614; color: #e8ece8; }
   .journal-row { flex-wrap: wrap; }
   .journal-actions { width: 100%; margin-left: 40px; }
 }
+
+.import-actions { display: flex; align-items: center; gap: 12px; }
+.template-link { color: #9eaaa2; font: 8px var(--mono); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.template-link:hover { color: #e87958; }
+@media (max-width: 780px) {
+  .import-actions { width: 100%; flex-direction: column; align-items: stretch; }
+  .template-link { text-align: center; padding: 5px; }
+}
