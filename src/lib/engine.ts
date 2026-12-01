@@ -34,48 +34,26 @@ function parseTimestamp(value: string): number {
  * Header names are detected when present.
  */
 export function parseMarketCsv(text: string): { ticks: Tick[]; errors: string[] } {
-  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(line => line.trim());
+  const lines = text.replace(/^\\uFEFF/, '').split(/\\r?\\n/).filter(line => line.trim());
   if (lines.length < 2) return { ticks: [], errors: ['O CSV precisa conter cabeçalho e pelo menos uma linha de dados.'] };
 
   const delimiter = lines[0].includes(';') ? ';' : ',';
   const first = lines[0].split(delimiter).map(v => v.trim().toLowerCase().replaceAll('"', ''));
-  const hasHeader = first.some(v => /time|date|timestamp|price|close|open/.test(v));
+  const hasHeader = first.some(v => /time|date|timestamp|price|close/.test(v));
   const rows = hasHeader ? lines.slice(1) : lines;
-  const headers = hasHeader ? first : [];
   const findIndex = (names: string[], fallback: number) => {
-    const idx = headers.findIndex(h => names.some(name => h === name || h.includes(name)));
+    const idx = first.findIndex(h => names.some(name => h === name || h.includes(name)));
     return idx >= 0 ? idx : fallback;
   };
-  const timeIndex = findIndex(['timestamp', 'datetime', 'date', 'time'], 0);
-  const priceIndex = findIndex(['price', 'close', 'last', 'bid'], 1);
-  const closeIndex = findIndex(['close'], 4);
-  const openIndex = findIndex(['open'], 1);
-  const highIndex = findIndex(['high'], 2);
-  const lowIndex = findIndex(['low'], 3);
-  const isOhlc = hasHeader && headers.some(h => h === 'close') && headers.some(h => h === 'open');
+  const timeIndex = hasHeader ? findIndex(['timestamp', 'datetime', 'date', 'time'], 0) : 0;
+  const priceIndex = hasHeader ? findIndex(['price', 'close', 'last', 'bid'], 1) : 1;
   const ticks: Tick[] = [];
   const errors: string[] = [];
 
   rows.forEach((line, index) => {
     const cols = line.split(delimiter).map(v => v.trim().replaceAll('"', ''));
     const timestamp = parseTimestamp(cols[timeIndex] ?? '');
-    let price = numberValue(cols[isOhlc ? closeIndex : priceIndex] ?? '');
-    if (isOhlc) {
-      const open = numberValue(cols[openIndex] ?? '');
-      const high = numberValue(cols[highIndex] ?? '');
-      const low = numberValue(cols[lowIndex] ?? '');
-      if (![open, high, low, price].every(Number.isFinite) || high < low) {
-        errors.push(`Linha ${index + (hasHeader ? 2 : 1)}: OHLC inválido.`);
-        return;
-      }
-      // OHLC files are represented by four ordered samples within their source bar.
-      const barTime = timestamp;
-      [open, high, low, price].forEach((p, sample) => ticks.push({
-        timestamp: barTime + sample,
-        price: p,
-      }));
-      return;
-    }
+    const price = numberValue(cols[priceIndex] ?? '');
     if (!Number.isFinite(timestamp) || !Number.isFinite(price) || price <= 0) {
       errors.push(`Linha ${index + (hasHeader ? 2 : 1)}: horário ou preço inválido.`);
       return;
