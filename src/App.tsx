@@ -336,13 +336,25 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
 
   useEffect(() => {
     if (!window.location.hash.startsWith('#/')) window.history.replaceState({ page: 'overview' }, '', '#/overview');
-    const handlePopState = () => startPageTransition(pageFromHash(), false);
+    const handlePopState = () => {
+      const nextPage = pageFromHash();
+      setPendingPage(nextPage);
+      setIsPageTransitioning(true);
+      if (pageTransitionTimer.current !== null) window.clearTimeout(pageTransitionTimer.current);
+      pageTransitionTimer.current = window.setTimeout(() => {
+        setActivePage(nextPage);
+        setPendingPage(null);
+        setIsPageTransitioning(false);
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        pageTransitionTimer.current = null;
+      }, 620);
+    };
     window.addEventListener('popstate', handlePopState);
     return () => {
       window.removeEventListener('popstate', handlePopState);
       if (pageTransitionTimer.current !== null) window.clearTimeout(pageTransitionTimer.current);
     };
-  }, [activePage, isPageTransitioning]);
+  }, []);
 
   const pageMeta = activePage === 'market'
     ? { index: '02', label: 'MARKET DATA', title: 'Dados de mercado', description: 'Acompanhe as fontes, visualize os candles e configure o ativo em observação.' }
