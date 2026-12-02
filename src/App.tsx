@@ -17,7 +17,7 @@ const otcAssets = ['EUR/USD OTC', 'GBP/USD OTC', 'USD/JPY OTC', 'AUD/USD OTC', '
 const intervals: Record<string, number> = { '5s': 5, '15s': 15, '1m': 60, '5m': 300 };
 type AppPage = 'overview' | 'market' | 'analysis' | 'journal' | 'community';
 const pageFromHash = (): AppPage => {
-  const page = window.location.hash.replace(/^#\\/?/, '').split('/')[0];
+  const page = window.location.hash.startsWith('#/') ? window.location.hash.slice(2).split('/')[0] : 'overview';
   return ['market', 'analysis', 'journal', 'community'].includes(page) ? page as AppPage : 'overview';
 };
 const otcSymbols: Record<string, string> = { 'EUR/USD OTC': 'EURUSD_otc', 'GBP/USD OTC': 'GBPUSD_otc', 'USD/JPY OTC': 'USDJPY_otc', 'AUD/USD OTC': 'AUDUSD_otc', 'BTC/USD OTC': 'BTCUSD_otc' };
@@ -621,11 +621,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
 
 {activePage === 'community' && <Community username="1joao.dev" />}
 
-<footer className="site-footer">
-          <Brand />
-          <span>FERRAMENTA DE ESTUDO E ANÁLISE · NÃO É RECOMENDAÇÃO FINANCEIRA</span>
-          <span>© 2026 CANDLEX</span>
-        </footer>
+
         </div>
         <footer className="site-footer">
           <Brand onHome={() => startPageTransition('overview')} />
@@ -682,7 +678,7 @@ function LoginScreen({ onLogin }: { onLogin: (username: string, password: string
     <div className="login-grid" />
     <section className="login-card">
       <div className="login-brand-row">
-        <Brand />
+        <Brand onHome={() => startPageTransition('overview')} />
         <span className="login-version">PRIVATE TERMINAL / 01</span>
       </div>
       <div className="login-art" aria-hidden="true">
