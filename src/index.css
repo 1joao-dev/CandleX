@@ -551,3 +551,7 @@ a{color:inherit;text-decoration:none}
 @media(max-width:680px){.page-titlebar{align-items:flex-start;padding:20px 2px 16px;margin:5px 0 17px}.page-title-state{display:none}.overview-launch-grid{grid-template-columns:1fr 1fr;gap:9px}.overview-launch-card{min-height:174px;padding:13px}.launch-card-icon{margin:13px 0 10px}.overview-launch-card>strong{font-size:13px}.overview-launch-card>small{font-size:8px}.launch-card-action{font-size:6px;letter-spacing:.05em}.candlynx-transition-mascot{width:112px;height:112px}.page-content{min-height:64vh}}
 @media(max-width:390px){.overview-launch-grid{grid-template-columns:1fr}.overview-launch-card{min-height:155px}.launch-card-icon{margin:10px 0}.overview-launch-card>small{min-height:0}}
 @media(prefers-reduced-motion:reduce){.page-content,.candlynx-page-transition,.candlynx-transition-mascot,.candlynx-page-transition:before,.candlynx-page-transition:after,.candlynx-transition-progress b{animation:none!important}.candlynx-page-transition{opacity:0}}
+
+.brand:disabled{opacity:1;cursor:default}
+.candlynx-page-transition{will-change:opacity}
+@media(prefers-reduced-motion:reduce){.candlynx-page-transition{pointer-events:none}}
