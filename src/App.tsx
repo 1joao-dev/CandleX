@@ -333,20 +333,49 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
 
       <main className="workspace">
         {activePage === 'community' ? <Community username="1joao.dev" /> : <>
-        <section className="intro" id="mercado">
-          <div className="intro-copy">
-            <div className="kicker"><span>01</span> / CANDLEX INTELLIGENCE PLATFORM</div>
-            <h1>Leia o ritmo.<br /><em>Não adivinhe.</em></h1>
-            <p>Inteligência de mercado para opções binárias. Leia tendência, momentum e confirmação em tempo real — com análise separada para Forex e OTC.</p>
+        <section className="market-masthead" id="mercado">
+          <div className="market-masthead-topline">
+            <div className="market-masthead-brand"><b>CX / 01</b><span>/</span> MARKET INTELLIGENCE</div>
+            <div className={`market-masthead-connection ${feedReady ? 'is-live' : 'is-waiting'}`}><i />{feedReady ? 'MARKET FEED CONNECTED' : market === 'OTC' ? 'OTC FEED AWAITING' : 'CONNECTING TO FOREX FEED'}</div>
+            <div className="market-masthead-meta">{market} <span>·</span> {asset} <span>·</span> {timeframe.toUpperCase()}</div>
           </div>
-          <div className="intro-aside">
-            <div className="aside-orbit">
-              <div className="orbit-ring ring-one" /><div className="orbit-ring ring-two" />
-              <div className="orbit-core"><CandlestickChart size={29} /></div>
-              <span className="orbit-point point-a" /><span className="orbit-point point-b" />
+          <div className="market-masthead-grid">
+            <div className="market-masthead-copy">
+              <div className="market-masthead-eyebrow"><span>01</span> / MARKET OBSERVATORY</div>
+              <h1>O preço se move.<br /><em>Leia a intenção.</em></h1>
+              <p>Contexto, momentum e confirmação para leituras de curto prazo. Você interpreta o cenário e decide quando entrar.</p>
+              <div className="market-masthead-footnote"><i /> LEITURA DE MERCADO <span>/</span> EXECUÇÃO MANUAL</div>
             </div>
-            <div className="aside-caption"><span>EXPIRAÇÃO-ALVO</span><strong>5s <small>ENTRADA MANUAL</small></strong></div>
+            <div className="market-masthead-chart">
+              <div className="market-chart-heading"><span><i /> PRICE ACTION <b>/ {asset}</b></span><span>{feedReady && !screenActive ? 'LIVE STRUCTURE' : 'AWAITING DATA'}</span></div>
+              <div className="market-chart-visual">
+                {feedReady && !screenActive && chartCandles.length > 1 ? <svg viewBox="0 0 480 148" preserveAspectRatio="none" role="img" aria-label="Mini gráfico dos candles recebidos pelo feed">
+                  {[28,58,88,118].map(y => <line key={y} x1="0" y1={y} x2="480" y2={y} className="market-chart-gridline" />)}
+                  {chartCandles.slice(-24).map((c, i, arr) => {
+                    const x = 12 + i * (456 / Math.max(1, arr.length - 1));
+                    const yHigh = 8 + ((priceRange.max - c.high) / range) * 124;
+                    const yLow = 8 + ((priceRange.max - c.low) / range) * 124;
+                    const yOpen = 8 + ((priceRange.max - c.open) / range) * 124;
+                    const yClose = 8 + ((priceRange.max - c.close) / range) * 124;
+                    const up = c.close >= c.open;
+                    return <g key={c.time}><line x1={x} y1={yHigh} x2={x} y2={yLow} className={up ? 'market-candle-wick up' : 'market-candle-wick down'} /><rect x={x - 3.2} y={Math.min(yOpen, yClose)} width="6.4" height={Math.max(2, Math.abs(yClose - yOpen))} rx="1" className={up ? 'market-candle-body up' : 'market-candle-body down'} /></g>;
+                  })}
+                </svg> : <div className="market-chart-empty"><span className="market-empty-wave">⌁ ⌁ ⌁ ⌁ ⌁ ⌁ ⌁</span><b>AGUARDANDO COTAÇÕES</b><small>O gráfico será exibido quando houver candles válidos no feed selecionado.</small></div>}
+                <span className="market-chart-watermark">CANDLEX / REAL-TIME STRUCTURE</span>
+              </div>
+              <div className="market-chart-footer">
+                <span>LOW <b>{feedReady && chartCandles.length ? formatPrice(priceRange.min) : '—'}</b></span>
+                <span>HIGH <b>{feedReady && chartCandles.length ? formatPrice(priceRange.max) : '—'}</b></span>
+                <span>LAST <b>{latestPrice !== null ? formatPrice(latestPrice) : '—'}</b></span>
+              </div>
+            </div>
+            <div className="market-masthead-side">
+              <div className="masthead-expiry"><span>PERIOD / TARGET</span><strong>{String(intervals[timeframe]).padStart(2, '0')}<small>SEC</small></strong><i>MANUAL ENTRY</i></div>
+              <div className="masthead-signal"><span>ANALYSIS STATE</span><b className={signal.direction.toLowerCase()}>{signal.direction === 'AGUARDAR' ? 'WAIT' : signal.direction}</b><small>{signal.confidence > 0 ? `${Math.round(signal.confidence)}% CONFLUENCE` : 'NO CONFIRMED SETUP'}</small></div>
+              <div className="masthead-market-mode"><span>MARKET MODE</span><b>{market === 'OTC' ? 'OTC / BROKER FEED' : 'FOREX / PUBLIC FEED'}</b></div>
+            </div>
           </div>
+          <div className="market-masthead-bottomline"><span>READ STRUCTURE, NOT NOISE</span><span>01 — {market} SCANNER</span><span>CANDLEX TERMINAL</span></div>
         </section>
 
         <section className="market-controls" aria-label="Configuração de mercado">
