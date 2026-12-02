@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, useEffect } from 'react';
 import {
   Activity, ArrowDownRight, ArrowUpRight, BarChart3, Bot, CandlestickChart,
   ChevronDown, CircleDot, Clock3, Menu, ShieldCheck, Sparkles, Target,
-  TrendingUp, Waves, X, Zap, Upload, FileSpreadsheet, CheckCircle2, LockKeyhole, Eye, EyeOff, ArrowRight, LogOut,
+  TrendingUp, Waves, X, Zap, Upload, FileSpreadsheet, CheckCircle2, LockKeyhole, Eye, EyeOff, ArrowRight, LogOut, UserRound,
 } from 'lucide-react';
 import { analyzeCandles, buildCandles, parseMarketCsv, type Candle, type Tick } from './lib/engine';
 import { scanChartPixels, type Crop, type VisualScan } from './lib/screenAnalyzer';
@@ -322,7 +322,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           </nav>
           <div className="masthead-meta">
             <span className="environment"><i /> {screenActive ? 'TELA CONECTADA' : market === 'OTC' ? otcFeed.state === 'live' ? 'QUOTEX OTC AO VIVO' : otcFeed.state.toUpperCase() : liveFeed.state === 'live' ? 'FOREX AO VIVO' : liveFeed.state.toUpperCase()}</span>
-            <button className="logout-button" onClick={onLogout}><LogOut size={13} /> Sair</button><span className="edition-date">CANDLEX / 01</span>
+            <span className="owner-badge">OWNER · 1JOAO.DEV</span><button className="logout-button" onClick={onLogout}><LogOut size={13} /> Sair</button><span className="edition-date">CANDLEX / 01</span>
           </div>
         </div>
       </header>
@@ -532,7 +532,8 @@ function Readout({ label, value, icon }: { label: string; value: string; icon: R
   return <div className="readout-item"><div className="readout-icon">{icon}</div><div><span>{label}</span><strong>{value}</strong></div></div>;
 }
 
-function LoginScreen({ onLogin }: { onLogin: (password: string) => Promise<void> }) {
+function LoginScreen({ onLogin }: { onLogin: (username: string, password: string) => Promise<void> }) {
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -548,10 +549,10 @@ function LoginScreen({ onLogin }: { onLogin: (password: string) => Promise<void>
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!password.trim() || loading) return;
+    if (!username.trim() || !password || loading) return;
     setLoading(true);
     setError("");
-    try { await onLogin(password); }
+    try { await onLogin(username, password); }
     catch (err) { setError(err instanceof Error ? err.message : "Não foi possível entrar."); }
     finally { setLoading(false); }
   };
@@ -578,14 +579,23 @@ function LoginScreen({ onLogin }: { onLogin: (password: string) => Promise<void>
         <p>Seu espaço privado de análise para Forex e Quotex OTC. Dados, contexto e confirmação — em um só lugar.</p>
       </div>
       <form className="login-form" onSubmit={submit}>
-        <label htmlFor="candlex-password">SENHA DE ACESSO</label>
-        <div className="login-input-wrap">
-          <LockKeyhole size={17} />
-          <input id="candlex-password" type={visible ? "text" : "password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Digite sua senha" autoComplete="current-password" />
-          <button type="button" onClick={()=>setVisible(v=>!v)} aria-label={visible ? "Ocultar senha" : "Mostrar senha"}>{visible ? <EyeOff size={17}/> : <Eye size={17}/>}</button>
+        <div className="login-field">
+          <label htmlFor="candlex-username">USUÁRIO</label>
+          <div className="login-input-wrap">
+            <UserRound size={17} />
+            <input id="candlex-username" type="text" value={username} onChange={e=>setUsername(e.target.value)} placeholder="Digite seu usuário" autoComplete="username" autoCapitalize="none" spellCheck={false} />
+          </div>
+        </div>
+        <div className="login-field">
+          <label htmlFor="candlex-password">SENHA DE ACESSO</label>
+          <div className="login-input-wrap">
+            <LockKeyhole size={17} />
+            <input id="candlex-password" type={visible ? "text" : "password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Digite sua senha" autoComplete="current-password" />
+            <button type="button" onClick={()=>setVisible(v=>!v)} aria-label={visible ? "Ocultar senha" : "Mostrar senha"}>{visible ? <EyeOff size={17}/> : <Eye size={17}/>}</button>
+          </div>
         </div>
         {error && <div className="login-error">{error}</div>}
-        {configured === false && <div className="login-setup-note">Acesso ainda não configurado. Na Vercel, adicione <b>CANDLEX_ACCESS_PASSWORD</b> com sua senha privada e publique novamente.</div>}
+        {configured === false && <div className="login-setup-note">Acesso do proprietário ainda não configurado. Confira as variáveis privadas de usuário e senha na Vercel e publique novamente.</div>}
         <button className="login-submit" type="submit" disabled={loading || configured === false}>
           {loading ? "Verificando..." : "Acessar CandleX"} <ArrowRight size={17}/>
         </button>
@@ -610,11 +620,11 @@ function App() {
       .catch(() => setReady(true));
   }, []);
 
-  const login = async (password: string) => {
+  const login = async (username: string, password: string) => {
     const response = await fetch("/api/auth", {
       method: "POST", credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password }),
+      body: JSON.stringify({ username, password }),
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Falha no acesso.");
