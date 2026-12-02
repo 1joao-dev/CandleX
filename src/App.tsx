@@ -7,6 +7,7 @@ import {
 import { analyzeCandles, buildCandles, parseMarketCsv, type Candle, type Tick } from './lib/engine';
 import { scanChartPixels, type Crop, type VisualScan } from './lib/screenAnalyzer';
 import { evaluateConfirm5s } from './lib/confirmStrategy';
+import { createBiquoteFeed, type FeedSnapshot } from './lib/liveFeed';
 
 const forexAssets = ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD', 'USD/CHF'];
 const otcAssets = ['EUR/USD OTC', 'GBP/USD OTC', 'USD/JPY OTC', 'AUD/USD OTC', 'USD/BRL OTC'];
@@ -28,6 +29,11 @@ function App() {
   const [timeframe, setTimeframe] = useState('5s');
   const [mobileNav, setMobileNav] = useState(false);
   const [ticks, setTicks] = useState<Tick[]>([]);
+  const [liveFeed, setLiveFeed] = useState<FeedSnapshot>({
+    state: 'unsupported', ticks: [], symbol: '', source: '—',
+    message: 'Selecione Forex para conectar ao feed público. OTC não é fornecido por esta fonte.',
+    lastQuoteAt: null, bid: null, ask: null, spread: null,
+  });
   const [fileName, setFileName] = useState('');
   const [importError, setImportError] = useState('');
   const [importNotice, setImportNotice] = useState('');
@@ -47,13 +53,21 @@ function App() {
   const fileRef = useRef<HTMLInputElement>(null);
   const assets = market === 'OTC' ? otcAssets : forexAssets;
   const importedCandles = useMemo(() => buildCandles(ticks, intervals[timeframe]), [ticks, timeframe]);
-  const candles = importedCandles;
-  const confirm5s = useMemo(() => evaluateConfirm5s(importedCandles), [importedCandles]);
-  const rawSignal = timeframe === '5s' ? confirm5s.signal : analyzeCandles(candles);
-  const signal = screenActive
-    ? { ...rawSignal, direction: 'AGUARDAR' as const, confidence: 0, reason: 'A leitura por pixels ainda não fornece OHLC ou cotações reais. Nenhuma entrada será sugerida até validar a detecção contra dados de referência.' }
+  const liveCandles = useMemo(() => buildCandles(liveFeed.ticks, intervals[timeframe]), [liveFeed.ticks, timeframe]);
+  const liveClosed5s = useMemo(() => buildCandles(liveFeed.ticks, 5).filter(c => c.time + 5000 <= Date.now()), [liveFeed.ticks, liveFeed.state]);
+  const confirm5s = useMemo(() => evaluateConfirm5s(liveClosed5s), [liveClosed5s, liveFeed.state]);
+  const hasLiveForex = market === 'Forex' && liveFeed.state === 'live' && liveFeed.ticks.length > 0;
+  const candles = hasLiveForex ? liveCandles : market === 'OTC' ? [] : importedCandles;
+  const rawSignal = timeframe === '5s' ? confirm5s.signal : analyzeCandles(hasLiveForex ? liveCandles.filter(c => c.time + intervals[timeframe] * 1000 <= Date.now()) : []);
+  const signal = screenActive || !hasLiveForex
+    ? { ...rawSignal, direction: 'AGUARDAR' as const, confidence: 0, reason: screenActive
+      ? 'A captura visual não fornece preços OHLC reais. Sinais bloqueados.'
+      : market === 'OTC'
+        ? 'Feed OTC independente não conectado. Não substituímos cotações OTC por Forex.'
+        : liveFeed.message || 'Aguardando uma fonte de preços ao vivo confiável.' }
     : rawSignal;
-  const latestPrice = !screenActive && ticks.length ? ticks[ticks.length - 1].price : null;
+  const activeTicks = hasLiveForex ? liveFeed.ticks : [];
+  const latestPrice = hasLiveForex && activeTicks.length ? activeTicks[activeTicks.length - 1].price : null;
   const chartCandles = candles.slice(-32);
   const priceRange = chartCandles.length
     ? { min: Math.min(...chartCandles.map(c => c.low)), max: Math.max(...chartCandles.map(c => c.high)) }
@@ -71,6 +85,38 @@ function App() {
   useEffect(() => {
     localStorage.setItem('candlex-journal', JSON.stringify(journal));
   }, [journal]);
+
+  useEffect(() => {
+    if (market !== 'Forex') {
+      setLiveFeed({
+        state: 'unsupported', ticks: [], symbol: '', source: '—',
+        message: 'A fonte gratuita conectada fornece Forex/CFD, não cotações OTC da Quotex.',
+        lastQuoteAt: null, bid: null, ask: null, spread: null,
+      });
+      return;
+    }
+    const symbol = asset.replace(/[^A-Z]/g, '');
+    setLiveFeed({
+      state: 'connecting', ticks: [], symbol, source: 'biquote',
+      message: 'Conectando ao feed público de Forex...',
+      lastQuoteAt: null, bid: null, ask: null, spread: null,
+    });
+    const feed = createBiquoteFeed(symbol, setLiveFeed);
+    return () => { void feed.stop(); };
+  }, [market, asset]);
+
+  useEffect(() => {
+    if (!hasLiveForex) return;
+    const timer = window.setInterval(() => {
+      setLiveFeed(current => {
+        if (!current.lastQuoteAt || Date.now() - current.lastQuoteAt > 10000) {
+          return { ...current, state: 'stale', message: 'Cotação sem atualização há mais de 10 segundos. Sinais bloqueados.' };
+        }
+        return current;
+      });
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [hasLiveForex]);
 
   const clearImportedData = () => {
     setTicks([]);
@@ -251,7 +297,7 @@ function App() {
             <a className="nav-link" href="#journal" onClick={() => setMobileNav(false)}>Diário</a>
           </nav>
           <div className="masthead-meta">
-            <span className="environment"><i /> {screenActive ? 'TELA CONECTADA' : ticks.length ? 'DADOS IMPORTADOS' : 'SEM FONTE DE DADOS'}</span>
+            <span className="environment"><i /> {screenActive ? 'TELA CONECTADA' : market === 'Forex' && liveFeed.state === 'live' ? 'FOREX AO VIVO' : market === 'OTC' ? 'OTC SEM FEED' : liveFeed.state.toUpperCase()}</span>
             <span className="edition-date">CANDLEX / 01</span>
           </div>
         </div>
@@ -262,7 +308,7 @@ function App() {
           <div className="intro-copy">
             <div className="kicker"><span>01</span> / OBSERVATÓRIO DE MERCADO</div>
             <h1>Leia o ritmo.<br /><em>Não adivinhe.</em></h1>
-            <p>Leitura visual experimental do gráfico compartilhado. Sem API paga, sem login da corretora e sem execução automática.</p>
+            <p>Dados Forex em tempo real via feed independente. Candles de 5 segundos construídos a partir de ticks, com validação de atraso e origem.</p>
           </div>
           <div className="intro-aside">
             <div className="aside-orbit">
@@ -296,14 +342,14 @@ function App() {
               {Object.keys(intervals).map(item => <button key={item} className={timeframe === item ? 'chosen' : ''} onClick={() => setTimeframe(item)}>{item}</button>)}
             </div>
           </div>
-          <div className="feed-status"><span className="feed-status-dot" /><span>{screenActive ? 'CAPTURA DE TELA' : ticks.length ? 'ARQUIVO LOCAL' : 'FEED NÃO CONECTADO'}</span></div>
+          <div className={`feed-status feed-${liveFeed.state}`}><span className="feed-status-dot" /><span>{screenActive ? 'CAPTURA DE TELA' : market === 'OTC' ? 'OTC SEM FONTE' : liveFeed.state === 'live' ? 'FOREX AO VIVO' : liveFeed.state.toUpperCase()}</span></div>
         </section>
 
         <section className="screen-panel" id="screen-analyzer">
           <div className="screen-panel-head">
             <div className="import-copy">
               <div className="import-icon"><Activity size={18} /></div>
-              <div><strong>Screen Analyzer · captura local</strong><p>Compartilhe a aba da Quotex. O CandleX processa os pixels no seu navegador; não precisa importar arquivo nem informar login.</p></div>
+              <div><strong>Fonte de mercado · {market === 'Forex' ? 'Forex independente' : 'OTC não disponível'}</strong><p>{market === 'Forex' ? 'Feed público biquote via SignalR, sem chave. Os preços são independentes da Quotex e servem para análise Forex, não como réplica da corretora.' : 'Não existe feed OTC gratuito validado conectado. Não usamos Forex como substituto das cotações OTC.'}</p></div>
             </div>
             <div className="screen-actions">
               {!screenActive
@@ -311,7 +357,8 @@ function App() {
                 : <button className="stop-capture-button" onClick={stopScreenCapture}><X size={15} /> Encerrar captura</button>}
             </div>
           </div>
-          <div className="screen-status-line"><span className={screenActive ? 'screen-live-dot' : 'screen-idle-dot'} />{screenStatus}</div>
+          <div className="screen-status-line"><span className={liveFeed.state === 'live' ? 'screen-live-dot' : 'screen-idle-dot'} />{market === 'Forex' ? liveFeed.message : liveFeed.message}</div>
+          {market === 'Forex' && liveFeed.lastQuoteAt && <div className="feed-details">{liveFeed.symbol} · BID {liveFeed.bid?.toFixed(priceDigits) ?? '—'} · ASK {liveFeed.ask?.toFixed(priceDigits) ?? '—'} · SPREAD {liveFeed.spread?.toFixed(priceDigits) ?? '—'} · {formatTime(liveFeed.lastQuoteAt)} · {liveFeed.source}</div>}
           {screenActive && <div className="screen-preview-wrap">
             <div
               className="screen-preview"
@@ -337,7 +384,7 @@ function App() {
           </div>}
           {screenError && <div className="import-message error-message">{screenError}</div>}
           {screenScan && <div className={`import-message ${screenScan.quality === 'good' ? 'success-message' : 'error-message'}`}>{screenScan.message}</div>}
-          <div className="screen-privacy-note"><ShieldCheck size={13} /> Captura local e manual. O CandleX não controla a Quotex nem envia operações. A leitura por pixels é estimativa e precisa ser validada em demonstração.</div>
+          <div className="screen-privacy-note"><ShieldCheck size={13} /> Forex usa feed independente, não a cotação oficial da Quotex. OTC permanece bloqueado até existir uma fonte específica verificável. Nenhuma ordem é enviada.</div>
           <details className="csv-fallback">
             <summary>Importação CSV (alternativa para testes)</summary>
             <div className="import-copy"><div className="import-icon"><FileSpreadsheet size={18} /></div><div><strong>Importar dados históricos</strong><p>Use somente para testes offline; não representa conexão com a corretora.</p></div></div>
@@ -357,7 +404,7 @@ function App() {
                 <div className="asset-heading">{asset}<span className="asset-type">{market}</span></div>
                 <div className="quote-line">
                   <strong>{screenActive ? 'LEITURA VISUAL' : latestPrice === null ? '—.———' : formatPrice(latestPrice)}</strong>
-                  <span><CircleDot size={12} /> {screenActive ? `${screenScan?.detected ?? 0} candles detectados visualmente` : ticks.length ? `${ticks.length.toLocaleString('pt-BR')} pontos carregados` : 'Aguardando dados'}</span>
+                  <span><CircleDot size={12} /> {screenActive ? `${screenScan?.detected ?? 0} candles detectados visualmente` : hasLiveForex ? `${liveFeed.ticks.length.toLocaleString('pt-BR')} ticks recebidos` : 'Aguardando fonte ao vivo'}</span>
                 </div>
               </div>
               <div className="chart-tools">
@@ -389,8 +436,8 @@ function App() {
                   })}
                 </div>
                 <div className="chart-axis">{screenActive ? <span>COORDENADAS VISUAIS NORMALIZADAS · NÃO SÃO PREÇOS</span> : <><span>{formatTime(chartCandles[0].time)}</span><span>{formatTime(chartCandles[Math.floor(chartCandles.length / 3)].time)}</span><span>{formatTime(chartCandles[Math.floor(chartCandles.length * 2 / 3)].time)}</span><span>{formatTime(chartCandles[chartCandles.length - 1].time)}</span></>}</div>
-                <div className="chart-sim-tag"><span /> {screenActive ? 'ESTIMATIVA VISUAL · NÃO SÃO PREÇOS REAIS' : fileName.includes('exemplo-ficticio') ? 'DADOS FICTÍCIOS PARA TESTE' : 'DADOS IMPORTADOS · NÃO É FEED AO VIVO'}</div>
-              </> : <div className="chart-empty"><CandlestickChart size={34} /><strong>Nenhum candle disponível</strong><span>{screenActive ? 'A captura visual fica na seção Screen Analyzer. Valores em pixels não são preços negociáveis.' : 'Conecte a tela e selecione a área do gráfico da Quotex para iniciar a leitura visual.'}</span></div>}
+                <div className="chart-sim-tag"><span /> {screenActive ? 'ESTIMATIVA VISUAL · NÃO SÃO PREÇOS REAIS' : hasLiveForex ? `FEED FOREX INDEPENDENTE · ${liveFeed.source.toUpperCase()}` : market === 'OTC' ? 'SEM FEED OTC · SINAIS BLOQUEADOS' : fileName ? 'DADOS IMPORTADOS · OFFLINE' : 'SEM COTAÇÃO AO VIVO'}</div>
+              </> : <div className="chart-empty"><CandlestickChart size={34} /><strong>Nenhum candle disponível</strong><span>{market === 'OTC' ? 'O feed OTC ainda não está conectado. Selecione Forex para ver cotações reais independentes.' : 'Conectando ao feed de Forex. Aguarde a chegada de ticks reais.'}</span></div>}
             </div>
             <div className="chart-legend-row">
               <span><i className="legend-bull" /> Candle de alta</span><span><i className="legend-bear" /> Candle de baixa</span>
@@ -404,11 +451,11 @@ function App() {
               {signal.direction === 'CALL' ? <ArrowUpRight size={31} /> : signal.direction === 'PUT' ? <ArrowDownRight size={31} /> : <Bot size={29} />}
             </div>
             <div className="intel-copy">
-              <div className="intel-state"><span /> {screenActive ? 'SINAIS BLOQUEADOS · VALIDAÇÃO PENDENTE' : ticks.length ? 'ANÁLISE CALCULADA' : 'AGUARDANDO DADOS'}</div>
+              <div className="intel-state"><span /> {screenActive ? 'SINAIS BLOQUEADOS · CAPTURA VISUAL' : hasLiveForex && liveFeed.state === 'live' ? 'ANÁLISE DE FEED FOREX' : market === 'OTC' ? 'OTC BLOQUEADO · SEM FONTE' : 'AGUARDANDO FEED AO VIVO'}</div>
               <h2 className={`signal-title ${signalClass}`}>{signal.direction}</h2>
               <p>{signal.reason}</p>
             </div>
-            <div className="signal-confidence"><div><span>{timeframe === '5s' ? 'FILTROS CONFIRM' : 'CONFLUÊNCIA TÉCNICA'}</span><strong>{signal.confidence ? timeframe === '5s' ? `${signal.confidence}/6` : `${signal.confidence}%` : '—'}</strong></div><div className="confidence-track"><i style={{ width: `${timeframe === '5s' ? signal.confidence / 6 * 100 : signal.confidence}%` }} /></div><small>{screenActive ? 'Sinais desativados: a imagem não fornece preços reais nem timestamps de mercado.' : timeframe === '5s' ? '6 filtros precisam passar. Pontuação de confluência, não probabilidade de acerto.' : 'Índice heurístico de critérios alinhados; não é probabilidade de acerto.'}</small></div>
+            <div className="signal-confidence"><div><span>{timeframe === '5s' ? 'FILTROS CONFIRM' : 'CONFLUÊNCIA TÉCNICA'}</span><strong>{signal.confidence ? timeframe === '5s' ? `${signal.confidence}/6` : `${signal.confidence}%` : '—'}</strong></div><div className="confidence-track"><i style={{ width: `${timeframe === '5s' ? signal.confidence / 6 * 100 : signal.confidence}%` }} /></div><small>{screenActive ? 'Pixels não são preços negociáveis.' : !hasLiveForex ? 'Sem dados ao vivo, não há sinal.' : timeframe === '5s' ? '6 filtros precisam passar. Pontuação de confluência, não probabilidade de acerto.' : 'Critérios técnicos, não probabilidade de acerto.'}</small></div>
             <button className="register-signal" disabled={screenActive || signal.direction === 'AGUARDAR'} onClick={registerSignal}><Target size={15} /> Registrar sinal no diário</button>
             <div className="intel-foot"><ShieldCheck size={14} /> Você decide e executa qualquer entrada manualmente.</div>
           </aside>
@@ -442,7 +489,7 @@ function App() {
           <article className="method-board">
             <div className="kicker"><span>05</span> / MÉTODO</div>
             <h3>Primeiro observar.<br /><em>Depois validar.</em></h3>
-            <p>Modo Confirm 5s: exige 60 candles fechados, sequência temporal regular, dados recentes, EMA 9/21 alinhadas, RSI em faixa moderada, força do candle e volatilidade normal. A captura visual não gera sinais: são necessários preços OHLC reais e timestamps confiáveis.</p>
+            <p>Modo Confirm 5s opera apenas com candles construídos a partir de ticks do feed ao vivo. Exige 60 candles fechados, sequência temporal regular, cotação recente, EMA 9/21 alinhadas, RSI em faixa moderada, força do candle e volatilidade normal. O feed Forex é independente e não replica OTC da Quotex.</p>
             <p className="method-note">A pontuação de confluência é um critério interno, não uma taxa de acerto medida.</p>
           </article>
         </section>
