@@ -16,9 +16,9 @@ O terminal integra o feed público da biquote:
 
 **Limitação de mercado:** esse feed é independente da Quotex e não reproduz a cotação da corretora. Não use os preços Forex desse provedor como substitutos dos ativos OTC da Quotex. O feed é uma fonte de mercado de terceiros, não uma fita consolidada oficial de câmbio.
 
-## OTC
+## Quotex OTC
 
-OTC permanece bloqueado quando não há uma fonte específica, autorizada e validada para o ativo. O CandleX não mistura preços Forex com cotações OTC e não lê credenciais, cookies ou sessão da Quotex.
+OTC permanece bloqueado até conectar uma fonte específica e validar o fluxo. A Quotex não publica uma API oficial. Uma opção independente é OTCharts: API somente leitura, sem login/SSID da corretora. O plano gratuito documentado oferece cinco símbolos OTC e 200 requisições no primeiro mês, mas **não inclui streaming ao vivo**; streaming começa nos planos pagos. Portanto, o nível gratuito serve para integração inicial e testes pontuais, não para um analisador 5s contínuo. O CandleX não mistura Forex com OTC nem lê credenciais, cookies ou sessão da Quotex. Consulte https://otcharts.com/api e https://otcharts.com/quotex-api.
 
 ## Gráfico e candles
 
