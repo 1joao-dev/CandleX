@@ -290,3 +290,10 @@ a{color:inherit;text-decoration:none}
 @keyframes bar-rise{from{transform:scaleY(.15);opacity:.2}to{transform:scaleY(1);opacity:.8}}
 @keyframes ambient-drift{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(35px,-24px,0) scale(1.16)}}
 @media(max-width:600px){.login-card{padding:23px 20px 19px;border-radius:21px}.login-copy h1{font-size:33px}.login-art{height:135px}.login-mini-chart{right:2px;bottom:13px;transform:scale(.8);transform-origin:right bottom}.login-side-note{display:none}.login-footer{font-size:6px;letter-spacing:.04em}}
+
+.chart-board,.intelligence-board,.readout-strip,.journal-board,.method-board{animation:panel-enter .7s cubic-bezier(.2,.75,.25,1) both}
+.intelligence-board{animation-delay:.08s}.readout-strip{animation-delay:.14s}.journal-board{animation-delay:.2s}.method-board{animation-delay:.26s}
+.chart-board,.intelligence-board,.journal-board,.method-board{transition:border-color .25s,transform .25s,box-shadow .25s}
+.chart-board:hover,.intelligence-board:hover,.journal-board:hover,.method-board:hover{border-color:#a48dff38;box-shadow:0 20px 55px #080b1c40}
+@keyframes panel-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
