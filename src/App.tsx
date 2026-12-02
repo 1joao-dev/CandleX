@@ -5,6 +5,7 @@ import {
   TrendingUp, Waves, X, Zap, Upload, FileSpreadsheet, CheckCircle2,
 } from 'lucide-react';
 import { analyzeCandles, buildCandles, parseMarketCsv, type Candle, type Tick } from './lib/engine';
+import { scanChartPixels, type Crop, type VisualScan } from './lib/screenAnalyzer';
 
 const forexAssets = ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD', 'USD/CHF'];
 const otcAssets = ['EUR/USD OTC', 'GBP/USD OTC', 'USD/JPY OTC', 'AUD/USD OTC', 'USD/BRL OTC'];
@@ -30,11 +31,26 @@ function App() {
   const [importError, setImportError] = useState('');
   const [importNotice, setImportNotice] = useState('');
   const [journal, setJournal] = useState<JournalItem[]>([]);
+  const [screenActive, setScreenActive] = useState(false);
+  const [screenError, setScreenError] = useState('');
+  const [screenStatus, setScreenStatus] = useState('Captura desligada');
+  const [screenScan, setScreenScan] = useState<VisualScan | null>(null);
+  const [crop, setCrop] = useState<Crop | null>(null);
+  const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
+  const [dragEnd, setDragEnd] = useState<{ x: number; y: number } | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const assets = market === 'OTC' ? otcAssets : forexAssets;
-  const candles = useMemo(() => buildCandles(ticks, intervals[timeframe]), [ticks, timeframe]);
-  const signal = useMemo(() => analyzeCandles(candles), [candles]);
-  const latestPrice = ticks.length ? ticks[ticks.length - 1].price : null;
+  const importedCandles = useMemo(() => buildCandles(ticks, intervals[timeframe]), [ticks, timeframe]);
+  const candles = screenActive && screenScan ? screenScan.candles : importedCandles;
+  const rawSignal = useMemo(() => analyzeCandles(candles), [candles]);
+  const signal = screenActive && screenScan?.quality !== 'good'
+    ? { ...rawSignal, direction: 'AGUARDAR' as const, confidence: 0, reason: screenScan?.message ?? 'Aguardando leitura visual.' }
+    : rawSignal;
+  const latestPrice = !screenActive && ticks.length ? ticks[ticks.length - 1].price : null;
   const chartCandles = candles.slice(-32);
   const priceRange = chartCandles.length
     ? { min: Math.min(...chartCandles.map(c => c.low)), max: Math.max(...chartCandles.map(c => c.high)) }
@@ -65,6 +81,115 @@ function App() {
     setAsset(next);
     clearImportedData();
   };
+
+  const startScreenCapture = async () => {
+    setScreenError('');
+    setScreenStatus('Solicitando permissão do navegador...');
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      setScreenError('Seu navegador não oferece captura de tela. Use Chrome ou Edge atualizado em HTTPS.');
+      setScreenStatus('Captura indisponível');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: { ideal: 5, max: 10 } },
+        audio: false,
+      });
+      streamRef.current = stream;
+      stream.getVideoTracks()[0]?.addEventListener('ended', () => stopScreenCapture());
+      setScreenScan(null);
+      setCrop(null);
+      setScreenActive(true);
+      setScreenStatus('Tela conectada · selecione a área do gráfico');
+    } catch (error) {
+      const name = error instanceof DOMException ? error.name : '';
+      setScreenError(name === 'NotAllowedError'
+        ? 'Captura cancelada. Autorize o compartilhamento da aba da Quotex para continuar.'
+        : 'Não foi possível iniciar a captura. Verifique as permissões do navegador.');
+      setScreenStatus('Captura desligada');
+    }
+  };
+
+  const stopScreenCapture = () => {
+    streamRef.current?.getTracks().forEach(track => track.stop());
+    streamRef.current = null;
+    setScreenActive(false);
+    setScreenScan(null);
+    setCrop(null);
+    setDragStart(null);
+    setDragEnd(null);
+    setScreenStatus('Captura desligada');
+  };
+
+  const pointFromPointer = (event: React.PointerEvent<HTMLDivElement>) => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    return {
+      x: Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width)),
+      y: Math.min(1, Math.max(0, (event.clientY - bounds.top) / bounds.height)),
+    };
+  };
+
+  const beginCrop = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!screenActive) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const point = pointFromPointer(event);
+    setDragStart(point);
+    setDragEnd(point);
+  };
+
+  const moveCrop = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (dragStart) setDragEnd(pointFromPointer(event));
+  };
+
+  const finishCrop = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragStart) return;
+    const end = pointFromPointer(event);
+    const nextCrop = {
+      x: Math.min(dragStart.x, end.x),
+      y: Math.min(dragStart.y, end.y),
+      width: Math.abs(end.x - dragStart.x),
+      height: Math.abs(end.y - dragStart.y),
+    };
+    if (nextCrop.width >= 0.12 && nextCrop.height >= 0.12) {
+      setCrop(nextCrop);
+      setScreenStatus('Área selecionada · analisando pixels do gráfico');
+      setScreenError('');
+    } else {
+      setScreenError('Selecione uma região maior que contenha os candles.');
+    }
+    setDragStart(null);
+    setDragEnd(null);
+  };
+
+  useEffect(() => {
+    if (!screenActive || !streamRef.current || !videoRef.current) return;
+    const video = videoRef.current;
+    video.srcObject = streamRef.current;
+    void video.play().catch(() => setScreenError('Não foi possível reproduzir a captura da tela.'));
+  }, [screenActive]);
+
+  useEffect(() => {
+    if (!screenActive || !crop) return;
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas) return;
+    const scan = () => {
+      if (!video.videoWidth || !video.videoHeight) return;
+      const scale = Math.min(1, 960 / video.videoWidth);
+      canvas.width = Math.round(video.videoWidth * scale);
+      canvas.height = Math.round(video.videoHeight * scale);
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      if (!context) return;
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const image = context.getImageData(0, 0, canvas.width, canvas.height);
+      const result = scanChartPixels(image, crop, intervals[timeframe], Date.now());
+      setScreenScan(result);
+      setScreenStatus(result.quality === 'good' ? 'Gráfico detectado · leitura visual ativa' : 'Ajuste a região do gráfico');
+    };
+    scan();
+    const timer = window.setInterval(scan, 1200);
+    return () => window.clearInterval(timer);
+  }, [screenActive, crop, timeframe]);
 
   const changeMarket = (next: 'Forex' | 'OTC') => {
     setMarket(next);
@@ -123,7 +248,7 @@ function App() {
             <a className="nav-link" href="#journal" onClick={() => setMobileNav(false)}>Diário</a>
           </nav>
           <div className="masthead-meta">
-            <span className="environment"><i /> {ticks.length ? 'DADOS IMPORTADOS' : 'SEM FONTE DE DADOS'}</span>
+            <span className="environment"><i /> {screenActive ? 'TELA CONECTADA' : ticks.length ? 'DADOS IMPORTADOS' : 'SEM FONTE DE DADOS'}</span>
             <span className="edition-date">CANDLEX / 01</span>
           </div>
         </div>
@@ -168,19 +293,57 @@ function App() {
               {Object.keys(intervals).map(item => <button key={item} className={timeframe === item ? 'chosen' : ''} onClick={() => setTimeframe(item)}>{item}</button>)}
             </div>
           </div>
-          <div className="feed-status"><span className="feed-status-dot" /><span>{ticks.length ? 'ARQUIVO LOCAL' : 'FEED NÃO CONECTADO'}</span></div>
+          <div className="feed-status"><span className="feed-status-dot" /><span>{screenActive ? 'CAPTURA DE TELA' : ticks.length ? 'ARQUIVO LOCAL' : 'FEED NÃO CONECTADO'}</span></div>
         </section>
 
-        <section className="data-import-panel">
-          <div className="import-copy">
-            <div className="import-icon"><FileSpreadsheet size={18} /></div>
-            <div><strong>Alimente o motor de análise</strong><p>Importe um CSV de observações de preço (timestamp, price), com timestamps frequentes para formar candles de 5 segundos.</p></div>
+        <section className="screen-panel" id="screen-analyzer">
+          <div className="screen-panel-head">
+            <div className="import-copy">
+              <div className="import-icon"><Activity size={18} /></div>
+              <div><strong>Screen Analyzer · captura local</strong><p>Compartilhe a aba da Quotex. O CandleX processa os pixels no seu navegador; não precisa importar arquivo nem informar login.</p></div>
+            </div>
+            <div className="screen-actions">
+              {!screenActive
+                ? <button className="import-button" onClick={startScreenCapture}><Activity size={15} /> Conectar tela</button>
+                : <button className="stop-capture-button" onClick={stopScreenCapture}><X size={15} /> Encerrar captura</button>}
+            </div>
           </div>
-          <input ref={fileRef} className="file-input-hidden" type="file" accept=".csv,text/csv" onChange={e => importFile(e.target.files?.[0])} />
-          <div className="import-actions"><a className="template-link" href="/exemplo-ficticio-nao-real.csv" download>Baixar exemplo fictício</a><button className="import-button" onClick={() => fileRef.current?.click()}><Upload size={15} /> Importar CSV</button></div>
-          {fileName && <span className="import-file"><CheckCircle2 size={13} /> {fileName}</span>}
-          {importNotice && <div className="import-message success-message">{importNotice}</div>}
-          {importError && <div className="import-message error-message">{importError}</div>}
+          <div className="screen-status-line"><span className={screenActive ? 'screen-live-dot' : 'screen-idle-dot'} />{screenStatus}</div>
+          {screenActive && <div className="screen-preview-wrap">
+            <div
+              className="screen-preview"
+              ref={previewRef}
+              onPointerDown={beginCrop}
+              onPointerMove={moveCrop}
+              onPointerUp={finishCrop}
+              onPointerCancel={() => { setDragStart(null); setDragEnd(null); }}
+            >
+              <video ref={videoRef} autoPlay muted playsInline />
+              {crop && <div className="crop-overlay" style={{ left: `${crop.x * 100}%`, top: `${crop.y * 100}%`, width: `${crop.width * 100}%`, height: `${crop.height * 100}%` }} />}
+              {dragStart && dragEnd && <div className="crop-overlay crop-draft" style={{ left: `${Math.min(dragStart.x, dragEnd.x) * 100}%`, top: `${Math.min(dragStart.y, dragEnd.y) * 100}%`, width: `${Math.abs(dragEnd.x - dragStart.x) * 100}%`, height: `${Math.abs(dragEnd.y - dragStart.y) * 100}%` }} />}
+              {!crop && !dragStart && <div className="crop-instruction">Arraste para marcar somente a área dos candles</div>}
+            </div>
+            <div className="screen-preview-caption">PRÉVIA DA TELA COMPARTILHADA · ARRASTE PARA SELECIONAR O GRÁFICO</div>
+            <canvas ref={canvasRef} className="screen-canvas-hidden" />
+          </div>}
+          {screenScan && <div className="screen-metrics">
+            <div><span>CANDLES VISUAIS</span><strong>{screenScan.detected}</strong></div>
+            <div><span>ALTAS DETECTADAS</span><strong className="positive">{screenScan.green}</strong></div>
+            <div><span>BAIXAS DETECTADAS</span><strong className="negative">{screenScan.red}</strong></div>
+            <div><span>QUALIDADE DA LEITURA</span><strong>{screenScan.quality === 'good' ? 'SUFICIENTE' : screenScan.quality === 'weak' ? 'FRACA' : 'SEM LEITURA'}</strong></div>
+          </div>}
+          {screenError && <div className="import-message error-message">{screenError}</div>}
+          {screenScan && <div className={`import-message ${screenScan.quality === 'good' ? 'success-message' : 'error-message'}`}>{screenScan.message}</div>}
+          <div className="screen-privacy-note"><ShieldCheck size={13} /> Captura local e manual. O CandleX não controla a Quotex nem envia operações. A leitura por pixels é estimativa e precisa ser validada em demonstração.</div>
+          <details className="csv-fallback">
+            <summary>Importação CSV (alternativa para testes)</summary>
+            <div className="import-copy"><div className="import-icon"><FileSpreadsheet size={18} /></div><div><strong>Importar dados históricos</strong><p>Use somente para testes offline; não representa conexão com a corretora.</p></div></div>
+            <input ref={fileRef} className="file-input-hidden" type="file" accept=".csv,text/csv" onChange={e => importFile(e.target.files?.[0])} />
+            <div className="import-actions"><a className="template-link" href="/exemplo-ficticio-nao-real.csv" download>Baixar exemplo fictício</a><button className="import-button" onClick={() => fileRef.current?.click()}><Upload size={15} /> Importar CSV</button></div>
+            {fileName && <span className="import-file"><CheckCircle2 size={13} /> {fileName}</span>}
+            {importNotice && <div className="import-message success-message">{importNotice}</div>}
+            {importError && <div className="import-message error-message">{importError}</div>}
+          </details>
         </section>
 
         <section className="primary-grid">
@@ -190,8 +353,8 @@ function App() {
                 <div className="kicker"><span>02</span> / PRICE ACTION</div>
                 <div className="asset-heading">{asset}<span className="asset-type">{market}</span></div>
                 <div className="quote-line">
-                  <strong>{latestPrice === null ? '—.———' : formatPrice(latestPrice)}</strong>
-                  <span><CircleDot size={12} /> {ticks.length ? `${ticks.length.toLocaleString('pt-BR')} pontos carregados` : 'Aguardando dados'}</span>
+                  <strong>{screenActive ? 'LEITURA VISUAL' : latestPrice === null ? '—.———' : formatPrice(latestPrice)}</strong>
+                  <span><CircleDot size={12} /> {screenActive ? `${screenScan?.detected ?? 0} candles detectados visualmente` : ticks.length ? `${ticks.length.toLocaleString('pt-BR')} pontos carregados` : 'Aguardando dados'}</span>
                 </div>
               </div>
               <div className="chart-tools">
@@ -223,8 +386,8 @@ function App() {
                   })}
                 </div>
                 <div className="chart-axis"><span>{formatTime(chartCandles[0].time)}</span><span>{formatTime(chartCandles[Math.floor(chartCandles.length / 3)].time)}</span><span>{formatTime(chartCandles[Math.floor(chartCandles.length * 2 / 3)].time)}</span><span>{formatTime(chartCandles[chartCandles.length - 1].time)}</span></div>
-                <div className="chart-sim-tag"><span /> {fileName.includes('exemplo-ficticio') ? 'DADOS FICTÍCIOS PARA TESTE' : 'DADOS IMPORTADOS · NÃO É FEED AO VIVO'}</div>
-              </> : <div className="chart-empty"><CandlestickChart size={34} /><strong>Nenhum candle disponível</strong><span>Importe um CSV para construir o gráfico real a partir dos seus dados.</span></div>}
+                <div className="chart-sim-tag"><span /> {screenActive ? 'ESTIMATIVA VISUAL · NÃO SÃO PREÇOS REAIS' : fileName.includes('exemplo-ficticio') ? 'DADOS FICTÍCIOS PARA TESTE' : 'DADOS IMPORTADOS · NÃO É FEED AO VIVO'}</div>
+              </> : <div className="chart-empty"><CandlestickChart size={34} /><strong>Nenhum candle disponível</strong><span>Conecte a tela e selecione a área do gráfico da Quotex para iniciar a leitura visual.</span></div>}
             </div>
             <div className="chart-legend-row">
               <span><i className="legend-bull" /> Candle de alta</span><span><i className="legend-bear" /> Candle de baixa</span>
@@ -249,12 +412,12 @@ function App() {
         </section>
 
         <section className="readout-strip" id="scanner">
-          <div className="readout-heading"><span className="kicker"><span>03</span> / MARKET READOUT</span><span className="readout-state">{candles.length} CANDLES · {ticks.length} TICKS</span></div>
+          <div className="readout-heading"><span className="kicker"><span>03</span> / MARKET READOUT</span><span className="readout-state">{candles.length} CANDLES · {screenActive ? 'CAPTURA VISUAL' : `${ticks.length} TICKS`}</span></div>
           <div className="readout-items">
             <Readout label="TENDÊNCIA / EMA 9 × 21" value={signal.emaFast === null || signal.emaSlow === null ? 'Dados insuficientes' : signal.emaFast > signal.emaSlow ? 'Alta' : signal.emaFast < signal.emaSlow ? 'Baixa' : 'Neutra'} icon={<TrendingUp size={16} />} />
             <Readout label="RSI (14)" value={signal.rsi === null ? '—' : signal.rsi.toFixed(1)} icon={<Waves size={16} />} />
             <Readout label="MOMENTUM (3 CANDLES)" value={signal.momentum === null ? '—' : signal.momentum > 0 ? 'Positivo' : signal.momentum < 0 ? 'Negativo' : 'Neutro'} icon={<Zap size={16} />} />
-            <Readout label="ÚLTIMO PREÇO" value={latestPrice === null ? '—' : formatPrice(latestPrice)} icon={<Activity size={16} />} />
+            <Readout label="ÚLTIMO PREÇO" value={screenActive ? 'Visual / sem cotação' : latestPrice === null ? '—' : formatPrice(latestPrice)} icon={<Activity size={16} />} />
           </div>
         </section>
 
