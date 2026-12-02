@@ -24,8 +24,8 @@ const otcSymbols: Record<string, string> = { 'EUR/USD OTC': 'EURUSD_otc', 'GBP/U
 
 type JournalItem = { id: string; asset: string; market: string; direction: string; at: number; result: 'WIN' | 'LOSS' | 'SKIP' | 'PENDING' };
 
-function Brand({ onHome }: { onHome: () => void }) {
-  return <button type="button" className="brand" onClick={onHome} aria-label="CandleX início">
+function Brand({ onHome }: { onHome?: () => void } = {}) {
+  return <button type="button" className="brand" onClick={onHome} disabled={!onHome} aria-label="CandleX início">
     <span className="brand-symbol"><CandlestickChart size={20} strokeWidth={2.2} /></span>
     <span className="brand-word">CANDLE<span>X</span></span>
     <span className="brand-edition">MARKET LAB</span>
@@ -690,7 +690,7 @@ function LoginScreen({ onLogin }: { onLogin: (username: string, password: string
     <div className="login-grid" />
     <section className="login-card">
       <div className="login-brand-row">
-        <Brand onHome={() => startPageTransition('overview')} />
+        <Brand />
         <span className="login-version">PRIVATE TERMINAL / 01</span>
       </div>
       <div className="login-art" aria-hidden="true">
