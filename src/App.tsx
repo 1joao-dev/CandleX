@@ -10,6 +10,7 @@ import { evaluateConfirm5s } from './lib/confirmStrategy';
 import { createBiquoteFeed, type FeedSnapshot } from './lib/liveFeed';
 import { createQuotexFeed, type QuotexSnapshot } from './lib/quotexFeed';
 import Community from './Community';
+import CandlynxCompanion, { CandlynxArt } from './CandlynxCompanion';
 
 const forexAssets = ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD', 'USD/CHF'];
 const otcAssets = ['EUR/USD OTC', 'GBP/USD OTC', 'USD/JPY OTC', 'AUD/USD OTC', 'BTC/USD OTC'];
@@ -529,6 +530,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         </footer>
         </>}
       </main>
+      <CandlynxCompanion />
     </div>
   );
 }
@@ -572,7 +574,7 @@ function LoginScreen({ onLogin }: { onLogin: (username: string, password: string
       </div>
       <div className="login-art" aria-hidden="true">
         <div className="login-orbit orbit-a" /><div className="login-orbit orbit-b" />
-        <div className="login-logo-core"><CandlestickChart size={35} /></div>
+        <div className="login-logo-core login-mascot-core"><CandlynxArt className="login-candlynx-art" /></div>
         <span className="login-particle particle-a" /><span className="login-particle particle-b" />
         <div className="login-mini-chart">
           {Array.from({length:18},(_,i)=><i key={i} style={{height:`${18+((i*17)%55)}%`,animationDelay:`${i*45}ms`}} />)}
