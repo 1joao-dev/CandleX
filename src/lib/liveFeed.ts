@@ -20,6 +20,7 @@ type ProviderTick = {
   bid?: number;
   ask?: number;
   mid?: number;
+  spread?: number;
   timestamp?: string;
   marketState?: string;
   stale?: boolean;
