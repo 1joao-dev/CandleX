@@ -555,3 +555,41 @@ a{color:inherit;text-decoration:none}
 .brand:disabled{opacity:1;cursor:default}
 .candlynx-page-transition{will-change:opacity}
 @media(prefers-reduced-motion:reduce){.candlynx-page-transition{pointer-events:none}}
+
+
+/* FULL VIEWPORT LAYOUT — use the available screen height instead of leaving dead space */
+html,body,#root{min-height:100%;width:100%}
+body{min-height:100vh;min-height:100svh}
+#root{min-height:100vh;min-height:100svh}
+.site-shell{display:flex;flex-direction:column;min-height:100vh;min-height:100svh}
+.masthead{flex:0 0 auto}
+.masthead-inner{width:100%;max-width:1680px;box-sizing:border-box}
+.workspace{display:flex;flex:1 0 auto;flex-direction:column;width:100%;max-width:1680px;min-height:0;box-sizing:border-box;margin:0 auto;padding:0 clamp(20px,2.2vw,40px) clamp(24px,3vh,36px)}
+.page-content{display:flex;flex:1 0 auto;flex-direction:column;min-height:0}
+.site-footer{flex:0 0 auto;margin-top:auto;padding-bottom:12px}
+
+/* The overview now shares the screen height between its hero and module cards */
+.page-content > .market-masthead,
+.page-content > .overview-launch-grid{flex:1 1 0}
+.market-masthead{display:flex;flex-direction:column;justify-content:space-between;min-height:clamp(320px,38vh,460px);margin:clamp(16px,2.2vh,28px) 0 clamp(12px,1.5vh,22px)}
+.market-masthead-grid{flex:1;align-items:stretch;padding:clamp(20px,3vh,34px) 7px}
+.market-masthead-copy{justify-content:center}
+.market-masthead-chart{display:flex;flex-direction:column;justify-content:center;align-self:stretch}
+.market-chart-visual{height:clamp(140px,18vh,220px)}
+.market-masthead-side{justify-content:space-evenly}
+.overview-launch-grid{align-items:stretch;grid-auto-rows:1fr;margin:clamp(14px,2vh,22px) 0 0}
+.overview-launch-card{height:100%;min-height:clamp(190px,23vh,300px);padding:clamp(17px,2vh,25px) clamp(16px,1.4vw,22px)}
+.launch-card-icon{width:clamp(38px,3vw,50px);height:clamp(38px,3vw,50px)}
+
+/* Keep the workspace readable on smaller screens; it can scroll instead of compressing */
+@media(max-width:760px){
+  .site-shell{min-height:100svh}
+  .workspace{flex:1 0 auto;padding:0 16px 24px}
+  .page-content{flex:1 0 auto}
+  .page-content > .market-masthead{flex:0 0 auto;min-height:300px}
+  .page-content > .overview-launch-grid{flex:0 0 auto}
+  .market-masthead-grid{padding:18px 7px}
+  .market-chart-visual{height:132px}
+  .overview-launch-card{height:auto;min-height:174px}
+  .site-footer{margin-top:24px;padding-bottom:8px}
+}
