@@ -9,6 +9,7 @@ import { scanChartPixels, type Crop, type VisualScan } from './lib/screenAnalyze
 import { evaluateConfirm5s } from './lib/confirmStrategy';
 import { createBiquoteFeed, type FeedSnapshot } from './lib/liveFeed';
 import { createQuotexFeed, type QuotexSnapshot } from './lib/quotexFeed';
+import Community from './Community';
 
 const forexAssets = ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD', 'USD/CHF'];
 const otcAssets = ['EUR/USD OTC', 'GBP/USD OTC', 'USD/JPY OTC', 'AUD/USD OTC', 'BTC/USD OTC'];
@@ -30,6 +31,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [asset, setAsset] = useState('EUR/USD');
   const [timeframe, setTimeframe] = useState('5s');
   const [mobileNav, setMobileNav] = useState(false);
+  const [activePage, setActivePage] = useState<'dashboard' | 'community'>('dashboard');
   const [ticks, setTicks] = useState<Tick[]>([]);
   const [feedRetry, setFeedRetry] = useState(0);
   const [otcFeed, setOtcFeed] = useState<QuotexSnapshot>({ state: 'unsupported', symbol: '', candles: [], latestPrice: null, lastQuoteAt: null, message: 'Conecte a fonte OTCharts para habilitar o feed OTC.' });
@@ -315,10 +317,11 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
             {mobileNav ? <X size={19} /> : <Menu size={19} />}
           </button>
           <nav className={mobileNav ? 'main-nav nav-open' : 'main-nav'}>
-            <a className="nav-link active" href="#mercado" onClick={() => setMobileNav(false)}>Overview</a>
-            <a className="nav-link" href="#scanner" onClick={() => setMobileNav(false)}>Market data</a>
-            <a className="nav-link" href="#intelligence" onClick={() => setMobileNav(false)}>AI analysis</a>
-            <a className="nav-link" href="#journal" onClick={() => setMobileNav(false)}>Journal</a>
+            <button className={activePage === 'dashboard' ? 'nav-link active' : 'nav-link'} onClick={() => { setActivePage('dashboard'); setMobileNav(false); }}>Overview</button>
+            <button className="nav-link" onClick={() => { setActivePage('dashboard'); setMobileNav(false); document.getElementById('scanner')?.scrollIntoView({behavior:'smooth'}); }}>Market data</button>
+            <button className="nav-link" onClick={() => { setActivePage('dashboard'); setMobileNav(false); document.getElementById('intelligence')?.scrollIntoView({behavior:'smooth'}); }}>AI analysis</button>
+            <button className="nav-link" onClick={() => { setActivePage('dashboard'); setMobileNav(false); document.getElementById('journal')?.scrollIntoView({behavior:'smooth'}); }}>Journal</button>
+            <button className={activePage === 'community' ? 'nav-link active community-nav-link' : 'nav-link community-nav-link'} onClick={() => { setActivePage('community'); setMobileNav(false); }}><Users size={14}/> Community</button>
           </nav>
           <div className="masthead-meta">
             <span className="environment"><i /> {screenActive ? 'TELA CONECTADA' : market === 'OTC' ? otcFeed.state === 'live' ? 'QUOTEX OTC AO VIVO' : otcFeed.state.toUpperCase() : liveFeed.state === 'live' ? 'FOREX AO VIVO' : liveFeed.state.toUpperCase()}</span>
@@ -328,6 +331,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
       </header>
 
       <main className="workspace">
+        {activePage === 'community' ? <Community username="1joao.dev" /> : <>
         <section className="intro" id="mercado">
           <div className="intro-copy">
             <div className="kicker"><span>01</span> / CANDLEX INTELLIGENCE PLATFORM</div>
@@ -523,6 +527,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           <span>FERRAMENTA DE ESTUDO E ANÁLISE · NÃO É RECOMENDAÇÃO FINANCEIRA</span>
           <span>© 2026 CANDLEX</span>
         </footer>
+        </>}
       </main>
     </div>
   );
