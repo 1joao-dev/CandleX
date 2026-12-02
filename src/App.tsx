@@ -377,7 +377,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
             </div>
             <div className="screen-actions">
               {!screenActive
-                ? <button className="import-button" onClick={() => market === 'Forex' ? setFeedRetry(value => value + 1) : startScreenCapture()}><Activity size={15} /> {market === 'Forex' ? 'Reconectar feed' : 'Captura auxiliar'}</button>
+                ? <button className="import-button" onClick={() => setFeedRetry(value => value + 1)}><Activity size={15} /> Reconectar feed</button>
                 : <button className="stop-capture-button" onClick={stopScreenCapture}><X size={15} /> Encerrar captura</button>}
             </div>
           </div>
@@ -488,7 +488,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         <section className="readout-strip" id="scanner">
           <div className="readout-heading"><span className="kicker"><span>03</span> / MARKET READOUT</span><span className="readout-state">{candles.length} CANDLES · {screenActive ? 'CAPTURA VISUAL' : hasLiveForex ? `${liveFeed.ticks.length} TICKS AO VIVO` : market === 'OTC' ? 'SEM FEED OTC' : 'SEM FEED AO VIVO'}</span></div>
           <div className="readout-items">
-            <Readout label="TENDÊNCIA / EMA 9 × 21" value={screenActive ? 'Aguardando dados OHLC' : timeframe === '5s' ? confirm5s.trend === 'UP' ? 'Alta' : confirm5s.trend === 'DOWN' ? 'Baixa' : confirm5s.trend === 'MIXED' ? 'Mista' : '—' : signal.emaFast === null || signal.emaSlow === null ? 'Dados insuficientes' : signal.emaFast > signal.emaSlow ? 'Alta' : signal.emaFast < signal.emaSlow ? 'Baixa' : 'Neutra'} icon={<TrendingUp size={16} />} />
+            <Readout label="TENDÊNCIA / EMA 9 × 21" value={screenActive ? 'Aguardando dados OHLC' : timeframe === '5s' ? (market === 'OTC' ? confirmOTC5s.trend : confirm5s.trend) === 'UP' ? 'Alta' : (market === 'OTC' ? confirmOTC5s.trend : confirm5s.trend) === 'DOWN' ? 'Baixa' : (market === 'OTC' ? confirmOTC5s.trend : confirm5s.trend) === 'MIXED' ? 'Mista' : '—' : signal.emaFast === null || signal.emaSlow === null ? 'Dados insuficientes' : signal.emaFast > signal.emaSlow ? 'Alta' : signal.emaFast < signal.emaSlow ? 'Baixa' : 'Neutra'} icon={<TrendingUp size={16} />} />
             <Readout label="RSI (14)" value={screenActive ? '—' : signal.rsi === null ? '—' : signal.rsi.toFixed(1)} icon={<Waves size={16} />} />
             {timeframe === '5s' && <Readout label="FILTROS APROVADOS" value={`${market === 'OTC' ? confirmOTC5s.gatesPassed : confirm5s.gatesPassed}/6`} icon={<ShieldCheck size={16} />} />}
             <Readout label="MOMENTUM (3 CANDLES)" value={screenActive ? '—' : signal.momentum === null ? '—' : signal.momentum > 0 ? 'Positivo' : signal.momentum < 0 ? 'Negativo' : 'Neutro'} icon={<Zap size={16} />} />
@@ -513,7 +513,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           <article className="method-board">
             <div className="kicker"><span>05</span> / OUR APPROACH</div>
             <h3>Think clearly.<br /><em>Trade consciously.</em></h3>
-            <p>Modo Confirm 5s opera apenas com candles construídos a partir de ticks do feed ao vivo. Exige 60 candles fechados, sequência temporal regular, cotação recente, EMA 9/21 alinhadas, RSI em faixa moderada, força do candle e volatilidade normal. O feed Forex é independente e não replica OTC da Quotex.</p>
+            <p>Modo Confirm 5s exige 60 candles fechados, sequência temporal regular, cotação recente, EMA 9/21 alinhadas, RSI em faixa moderada, força do candle e volatilidade normal. Forex e OTC são fontes separadas; o OTC vem da API independente OTCharts e não envia ordens.</p>
             <p className="method-note">A pontuação de confluência é um critério interno, não uma taxa de acerto medida.</p>
           </article>
         </section>
@@ -575,7 +575,7 @@ function LoginScreen({ onLogin }: { onLogin: (password: string) => Promise<void>
       <div className="login-copy">
         <span className="login-eyebrow"><i /> MARKET INTELLIGENCE PLATFORM</span>
         <h1>Entre no seu<br /><em>próximo nível.</em></h1>
-        <p>Seu espaço de análise para Forex e Quotex OTC. Dados, contexto e confirmação — em um só lugar.</p>
+        <p>Seu espaço privado de análise para Forex e Quotex OTC. Dados, contexto e confirmação — em um só lugar.</p>
       </div>
       <form className="login-form" onSubmit={submit}>
         <label htmlFor="candlex-password">SENHA DE ACESSO</label>
@@ -585,7 +585,7 @@ function LoginScreen({ onLogin }: { onLogin: (password: string) => Promise<void>
           <button type="button" onClick={()=>setVisible(v=>!v)} aria-label={visible ? "Ocultar senha" : "Mostrar senha"}>{visible ? <EyeOff size={17}/> : <Eye size={17}/>}</button>
         </div>
         {error && <div className="login-error">{error}</div>}
-        {configured === false && <div className="login-setup-note">Acesso ainda não configurado. Na Vercel, adicione <b>CANDLEX_ACCESS_PASSWORD</b> e <b>CANDLEX_SESSION_SECRET</b> nas variáveis de ambiente e publique novamente.</div>}
+        {configured === false && <div className="login-setup-note">Acesso ainda não configurado. Na Vercel, adicione <b>CANDLEX_ACCESS_PASSWORD</b> com sua senha privada e publique novamente.</div>}
         <button className="login-submit" type="submit" disabled={loading || configured === false}>
           {loading ? "Verificando..." : "Acessar CandleX"} <ArrowRight size={17}/>
         </button>
