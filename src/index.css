@@ -453,3 +453,9 @@ body { background: #101614; color: #e8ece8; }
 
 .reset-crop { margin-left: 10px; border: 0; background: transparent; color: #77d7b4; font: 7px var(--mono); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .reset-crop:hover { color: #f0a184; }
+
+.feed-live .feed-status-dot { background:#67d6ae; box-shadow:0 0 0 4px #67d6ae18; }
+.feed-stale .feed-status-dot, .feed-connecting .feed-status-dot { background:#e9b66b; }
+.feed-error .feed-status-dot, .feed-unsupported .feed-status-dot, .feed-closed .feed-status-dot { background:#e87958; }
+.feed-details { margin-top:10px; color:#91a197; font:8px var(--mono); line-height:1.7; overflow-wrap:anywhere; }
+.screen-panel .screen-panel-head { align-items:center; }
