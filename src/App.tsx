@@ -46,10 +46,10 @@ function App() {
   const fileRef = useRef<HTMLInputElement>(null);
   const assets = market === 'OTC' ? otcAssets : forexAssets;
   const importedCandles = useMemo(() => buildCandles(ticks, intervals[timeframe]), [ticks, timeframe]);
-  const candles = screenActive && screenScan ? screenScan.candles : importedCandles;
+  const candles = importedCandles;
   const rawSignal = useMemo(() => analyzeCandles(candles), [candles]);
-  const signal = screenActive && screenScan?.quality !== 'good'
-    ? { ...rawSignal, direction: 'AGUARDAR' as const, confidence: 0, reason: screenScan?.message ?? 'Aguardando leitura visual.' }
+  const signal = screenActive
+    ? { ...rawSignal, direction: 'AGUARDAR' as const, confidence: 0, reason: 'A leitura por pixels ainda não fornece OHLC ou cotações reais. Nenhuma entrada será sugerida até validar a detecção contra dados de referência.' }
     : rawSignal;
   const latestPrice = !screenActive && ticks.length ? ticks[ticks.length - 1].price : null;
   const chartCandles = candles.slice(-32);
@@ -388,7 +388,7 @@ function App() {
                 </div>
                 <div className="chart-axis">{screenActive ? <span>COORDENADAS VISUAIS NORMALIZADAS · NÃO SÃO PREÇOS</span> : <><span>{formatTime(chartCandles[0].time)}</span><span>{formatTime(chartCandles[Math.floor(chartCandles.length / 3)].time)}</span><span>{formatTime(chartCandles[Math.floor(chartCandles.length * 2 / 3)].time)}</span><span>{formatTime(chartCandles[chartCandles.length - 1].time)}</span></>}</div>
                 <div className="chart-sim-tag"><span /> {screenActive ? 'ESTIMATIVA VISUAL · NÃO SÃO PREÇOS REAIS' : fileName.includes('exemplo-ficticio') ? 'DADOS FICTÍCIOS PARA TESTE' : 'DADOS IMPORTADOS · NÃO É FEED AO VIVO'}</div>
-              </> : <div className="chart-empty"><CandlestickChart size={34} /><strong>Nenhum candle disponível</strong><span>Conecte a tela e selecione a área do gráfico da Quotex para iniciar a leitura visual.</span></div>}
+              </> : <div className="chart-empty"><CandlestickChart size={34} /><strong>Nenhum candle disponível</strong><span>{screenActive ? 'A captura visual fica na seção Screen Analyzer. Valores em pixels não são preços negociáveis.' : 'Conecte a tela e selecione a área do gráfico da Quotex para iniciar a leitura visual.'}</span></div>}
             </div>
             <div className="chart-legend-row">
               <span><i className="legend-bull" /> Candle de alta</span><span><i className="legend-bear" /> Candle de baixa</span>
@@ -402,12 +402,12 @@ function App() {
               {signal.direction === 'CALL' ? <ArrowUpRight size={31} /> : signal.direction === 'PUT' ? <ArrowDownRight size={31} /> : <Bot size={29} />}
             </div>
             <div className="intel-copy">
-              <div className="intel-state"><span /> {screenActive ? 'LEITURA VISUAL EXPERIMENTAL' : ticks.length ? 'ANÁLISE CALCULADA' : 'AGUARDANDO DADOS'}</div>
+              <div className="intel-state"><span /> {screenActive ? 'SINAIS BLOQUEADOS · VALIDAÇÃO PENDENTE' : ticks.length ? 'ANÁLISE CALCULADA' : 'AGUARDANDO DADOS'}</div>
               <h2 className={`signal-title ${signalClass}`}>{signal.direction}</h2>
               <p>{signal.reason}</p>
             </div>
-            <div className="signal-confidence"><div><span>CONFLUÊNCIA TÉCNICA</span><strong>{signal.confidence ? `${signal.confidence}%` : '—'}</strong></div><div className="confidence-track"><i style={{ width: `${signal.confidence}%` }} /></div><small>{screenActive ? 'Estimativa derivada de pixels; não é preço de mercado nem probabilidade de acerto.' : 'Índice heurístico de critérios alinhados; não é probabilidade de acerto.'}</small></div>
-            <button className="register-signal" disabled={signal.direction === 'AGUARDAR'} onClick={registerSignal}><Target size={15} /> Registrar sinal no diário</button>
+            <div className="signal-confidence"><div><span>CONFLUÊNCIA TÉCNICA</span><strong>{signal.confidence ? `${signal.confidence}%` : '—'}</strong></div><div className="confidence-track"><i style={{ width: `${signal.confidence}%` }} /></div><small>{screenActive ? 'Sinais desativados: a imagem não fornece preços reais nem timestamps de mercado.' : 'Índice heurístico de critérios alinhados; não é probabilidade de acerto.'}</small></div>
+            <button className="register-signal" disabled={screenActive || signal.direction === 'AGUARDAR'} onClick={registerSignal}><Target size={15} /> Registrar sinal no diário</button>
             <div className="intel-foot"><ShieldCheck size={14} /> Você decide e executa qualquer entrada manualmente.</div>
           </aside>
         </section>
@@ -415,9 +415,9 @@ function App() {
         <section className="readout-strip" id="scanner">
           <div className="readout-heading"><span className="kicker"><span>03</span> / MARKET READOUT</span><span className="readout-state">{candles.length} CANDLES · {screenActive ? 'CAPTURA VISUAL' : `${ticks.length} TICKS`}</span></div>
           <div className="readout-items">
-            <Readout label="TENDÊNCIA / EMA 9 × 21" value={signal.emaFast === null || signal.emaSlow === null ? 'Dados insuficientes' : signal.emaFast > signal.emaSlow ? 'Alta' : signal.emaFast < signal.emaSlow ? 'Baixa' : 'Neutra'} icon={<TrendingUp size={16} />} />
-            <Readout label="RSI (14)" value={signal.rsi === null ? '—' : signal.rsi.toFixed(1)} icon={<Waves size={16} />} />
-            <Readout label="MOMENTUM (3 CANDLES)" value={signal.momentum === null ? '—' : signal.momentum > 0 ? 'Positivo' : signal.momentum < 0 ? 'Negativo' : 'Neutro'} icon={<Zap size={16} />} />
+            <Readout label="TENDÊNCIA / EMA 9 × 21" value={screenActive ? 'Aguardando dados OHLC' : signal.emaFast === null || signal.emaSlow === null ? 'Dados insuficientes' : signal.emaFast > signal.emaSlow ? 'Alta' : signal.emaFast < signal.emaSlow ? 'Baixa' : 'Neutra'} icon={<TrendingUp size={16} />} />
+            <Readout label="RSI (14)" value={screenActive ? '—' : signal.rsi === null ? '—' : signal.rsi.toFixed(1)} icon={<Waves size={16} />} />
+            <Readout label="MOMENTUM (3 CANDLES)" value={screenActive ? '—' : signal.momentum === null ? '—' : signal.momentum > 0 ? 'Positivo' : signal.momentum < 0 ? 'Negativo' : 'Neutro'} icon={<Zap size={16} />} />
             <Readout label="ÚLTIMO PREÇO" value={screenActive ? 'Visual / sem cotação' : latestPrice === null ? '—' : formatPrice(latestPrice)} icon={<Activity size={16} />} />
           </div>
         </section>
@@ -439,7 +439,7 @@ function App() {
           <article className="method-board">
             <div className="kicker"><span>05</span> / MÉTODO</div>
             <h3>Primeiro observar.<br /><em>Depois validar.</em></h3>
-            <p>O motor usa EMA 9/21, RSI 14, momentum e confirmação do candle. A regra é conservadora: sem confluência, o resultado é AGUARDAR.</p>
+            <p>O motor técnico só deve operar sobre preços OHLC reais e timestamps confiáveis. A leitura visual atual é apenas uma etapa de reconhecimento; sinais permanecem bloqueados até validação.</p>
             <p className="method-note">A pontuação de confluência é um critério interno, não uma taxa de acerto medida.</p>
           </article>
         </section>
