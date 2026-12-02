@@ -10,7 +10,7 @@ import { evaluateConfirm5s } from './lib/confirmStrategy';
 import { createBiquoteFeed, type FeedSnapshot } from './lib/liveFeed';
 
 const forexAssets = ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD', 'USD/CHF'];
-const otcAssets = ['EUR/USD OTC', 'GBP/USD OTC', 'USD/JPY OTC', 'AUD/USD OTC', 'USD/BRL OTC'];
+const otcAssets = ['EUR/USD OTC', 'GBP/USD OTC', 'USD/JPY OTC', 'AUD/USD OTC', 'BTC/USD OTC'];
 const intervals: Record<string, number> = { '5s': 5, '15s': 15, '1m': 60, '5m': 300 };
 
 type JournalItem = { id: string; asset: string; market: string; direction: string; at: number; result: 'WIN' | 'LOSS' | 'SKIP' | 'PENDING' };
@@ -91,7 +91,7 @@ function App() {
     if (market !== 'Forex') {
       setLiveFeed({
         state: 'unsupported', ticks: [], symbol: '', source: '—',
-        message: 'A fonte gratuita conectada fornece Forex/CFD, não cotações OTC da Quotex.',
+        message: 'O feed Forex é independente e não representa as cotações OTC da Quotex.',
         lastQuoteAt: null, bid: null, ask: null, spread: null,
       });
       return;
@@ -350,7 +350,7 @@ function App() {
           <div className="screen-panel-head">
             <div className="import-copy">
               <div className="import-icon"><Activity size={18} /></div>
-              <div><strong>Fonte de mercado · {market === 'Forex' ? 'Forex independente' : 'OTC não disponível'}</strong><p>{market === 'Forex' ? 'Feed público biquote via SignalR, sem chave. Os preços são independentes da Quotex e servem para análise Forex, não como réplica da corretora.' : 'Não existe feed OTC gratuito validado conectado. Não usamos Forex como substituto das cotações OTC.'}</p></div>
+              <div><strong>Fonte de mercado · {market === 'Forex' ? 'Forex independente' : 'OTC não disponível'}</strong><p>{market === 'Forex' ? 'Feed público biquote via SignalR, sem chave. Os preços são independentes da Quotex e servem para análise Forex, não como réplica da corretora.' : 'OTC exige feed específico da Quotex. A fonte independente não é substituída por cotações Forex.'}</p></div>
             </div>
             <div className="screen-actions">
               {!screenActive
@@ -438,7 +438,7 @@ function App() {
                 </div>
                 <div className="chart-axis">{screenActive ? <span>COORDENADAS VISUAIS NORMALIZADAS · NÃO SÃO PREÇOS</span> : <><span>{formatTime(chartCandles[0].time)}</span><span>{formatTime(chartCandles[Math.floor(chartCandles.length / 3)].time)}</span><span>{formatTime(chartCandles[Math.floor(chartCandles.length * 2 / 3)].time)}</span><span>{formatTime(chartCandles[chartCandles.length - 1].time)}</span></>}</div>
                 <div className="chart-sim-tag"><span /> {screenActive ? 'ESTIMATIVA VISUAL · NÃO SÃO PREÇOS REAIS' : hasLiveForex ? `FEED FOREX INDEPENDENTE · ${liveFeed.source.toUpperCase()}` : market === 'OTC' ? 'SEM FEED OTC · SINAIS BLOQUEADOS' : fileName ? 'DADOS IMPORTADOS · OFFLINE' : 'SEM COTAÇÃO AO VIVO'}</div>
-              </> : <div className="chart-empty"><CandlestickChart size={34} /><strong>Nenhum candle disponível</strong><span>{market === 'OTC' ? 'O feed OTC ainda não está conectado. Selecione Forex para ver cotações reais independentes.' : 'Conectando ao feed de Forex. Aguarde a chegada de ticks reais.'}</span></div>}
+              </> : <div className="chart-empty"><CandlestickChart size={34} /><strong>Nenhum candle disponível</strong><span>{market === 'OTC' ? 'OTC usa preços próprios da corretora. A integração read-only está preparada como próxima etapa, mas precisa de chave e plano com streaming. Não mostramos sinais sem esses dados.' : 'Conectando ao feed de Forex. Aguarde a chegada de ticks reais.'}</span></div>}
             </div>
             <div className="chart-legend-row">
               <span><i className="legend-bull" /> Candle de alta</span><span><i className="legend-bear" /> Candle de baixa</span>
