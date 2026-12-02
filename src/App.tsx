@@ -15,16 +15,21 @@ import CandlynxCompanion, { CandlynxArt } from './CandlynxCompanion';
 const forexAssets = ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD', 'USD/CHF'];
 const otcAssets = ['EUR/USD OTC', 'GBP/USD OTC', 'USD/JPY OTC', 'AUD/USD OTC', 'BTC/USD OTC'];
 const intervals: Record<string, number> = { '5s': 5, '15s': 15, '1m': 60, '5m': 300 };
+type AppPage = 'overview' | 'market' | 'analysis' | 'journal' | 'community';
+const pageFromHash = (): AppPage => {
+  const page = window.location.hash.replace(/^#\\/?/, '').split('/')[0];
+  return ['market', 'analysis', 'journal', 'community'].includes(page) ? page as AppPage : 'overview';
+};
 const otcSymbols: Record<string, string> = { 'EUR/USD OTC': 'EURUSD_otc', 'GBP/USD OTC': 'GBPUSD_otc', 'USD/JPY OTC': 'USDJPY_otc', 'AUD/USD OTC': 'AUDUSD_otc', 'BTC/USD OTC': 'BTCUSD_otc' };
 
 type JournalItem = { id: string; asset: string; market: string; direction: string; at: number; result: 'WIN' | 'LOSS' | 'SKIP' | 'PENDING' };
 
-function Brand() {
-  return <a className="brand" href="#top" aria-label="CandleX início">
+function Brand({ onHome }: { onHome: () => void }) {
+  return <button type="button" className="brand" onClick={onHome} aria-label="CandleX início">
     <span className="brand-symbol"><CandlestickChart size={20} strokeWidth={2.2} /></span>
     <span className="brand-word">CANDLE<span>X</span></span>
     <span className="brand-edition">MARKET LAB</span>
-  </a>;
+  </button>;
 }
 
 function Dashboard({ onLogout }: { onLogout: () => void }) {
@@ -32,7 +37,10 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [asset, setAsset] = useState('EUR/USD');
   const [timeframe, setTimeframe] = useState('5s');
   const [mobileNav, setMobileNav] = useState(false);
-  const [activePage, setActivePage] = useState<'dashboard' | 'community'>('dashboard');
+  const [activePage, setActivePage] = useState<AppPage>(() => pageFromHash());
+  const [isPageTransitioning, setIsPageTransitioning] = useState(false);
+  const [pendingPage, setPendingPage] = useState<AppPage | null>(null);
+  const pageTransitionTimer = useRef<number | null>(null);
   const [ticks, setTicks] = useState<Tick[]>([]);
   const [feedRetry, setFeedRetry] = useState(0);
   const [otcFeed, setOtcFeed] = useState<QuotexSnapshot>({ state: 'unsupported', symbol: '', candles: [], latestPrice: null, lastQuoteAt: null, message: 'Conecte a fonte OTCharts para habilitar o feed OTC.' });
@@ -309,20 +317,55 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   const formatPrice = (value: number) => value.toFixed(priceDigits);
   const signalClass = signal.direction.toLowerCase();
 
+  const startPageTransition = (next: AppPage, pushHistory = true) => {
+    setMobileNav(false);
+    if (next === activePage || isPageTransitioning) return;
+    if (activePage === 'market' && next !== 'market' && screenActive) stopScreenCapture();
+    setPendingPage(next);
+    setIsPageTransitioning(true);
+    if (pageTransitionTimer.current !== null) window.clearTimeout(pageTransitionTimer.current);
+    pageTransitionTimer.current = window.setTimeout(() => {
+      setActivePage(next);
+      if (pushHistory) window.history.pushState({ page: next }, '', '#/' + next);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      setIsPageTransitioning(false);
+      setPendingPage(null);
+      pageTransitionTimer.current = null;
+    }, 620);
+  };
+
+  useEffect(() => {
+    if (!window.location.hash.startsWith('#/')) window.history.replaceState({ page: 'overview' }, '', '#/overview');
+    const handlePopState = () => startPageTransition(pageFromHash(), false);
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      if (pageTransitionTimer.current !== null) window.clearTimeout(pageTransitionTimer.current);
+    };
+  }, [activePage, isPageTransitioning]);
+
+  const pageMeta = activePage === 'market'
+    ? { index: '02', label: 'MARKET DATA', title: 'Dados de mercado', description: 'Acompanhe as fontes, visualize os candles e configure o ativo em observação.' }
+    : activePage === 'analysis'
+      ? { index: '03', label: 'SIGNAL ENGINE', title: 'Análise inteligente', description: 'Leia os filtros técnicos e a confluência antes de decidir qualquer entrada.' }
+      : activePage === 'journal'
+        ? { index: '04', label: 'TRADE JOURNAL', title: 'Diário de sinais', description: 'Registre suas leituras e acompanhe os resultados das decisões manuais.' }
+        : null;
+
   return (
     <div className="site-shell" id="top">
       <header className="masthead">
         <div className="masthead-inner">
-          <Brand />
+          <Brand onHome={() => startPageTransition('overview')} />
           <button className="mobile-nav-toggle" onClick={() => setMobileNav(!mobileNav)} aria-label="Abrir navegação">
             {mobileNav ? <X size={19} /> : <Menu size={19} />}
           </button>
-          <nav className={mobileNav ? 'main-nav nav-open' : 'main-nav'}>
-            <button className={activePage === 'dashboard' ? 'nav-link active' : 'nav-link'} onClick={() => { setActivePage('dashboard'); setMobileNav(false); }}>Overview</button>
-            <button className="nav-link" onClick={() => { setActivePage('dashboard'); setMobileNav(false); document.getElementById('scanner')?.scrollIntoView({behavior:'smooth'}); }}>Market data</button>
-            <button className="nav-link" onClick={() => { setActivePage('dashboard'); setMobileNav(false); document.getElementById('intelligence')?.scrollIntoView({behavior:'smooth'}); }}>AI analysis</button>
-            <button className="nav-link" onClick={() => { setActivePage('dashboard'); setMobileNav(false); document.getElementById('journal')?.scrollIntoView({behavior:'smooth'}); }}>Journal</button>
-            <button className={activePage === 'community' ? 'nav-link active community-nav-link' : 'nav-link community-nav-link'} onClick={() => { setActivePage('community'); setMobileNav(false); }}><Users size={14}/> Community</button>
+          <nav className={mobileNav ? 'main-nav nav-open' : 'main-nav'} aria-label="Navegação principal">
+            <button className={activePage === 'overview' ? 'nav-link active' : 'nav-link'} onClick={() => startPageTransition('overview')}>Overview</button>
+            <button className={activePage === 'market' ? 'nav-link active' : 'nav-link'} onClick={() => startPageTransition('market')}>Market data</button>
+            <button className={activePage === 'analysis' ? 'nav-link active' : 'nav-link'} onClick={() => startPageTransition('analysis')}>AI analysis</button>
+            <button className={activePage === 'journal' ? 'nav-link active' : 'nav-link'} onClick={() => startPageTransition('journal')}>Journal</button>
+            <button className={activePage === 'community' ? 'nav-link active community-nav-link' : 'nav-link community-nav-link'} onClick={() => startPageTransition('community')}><Users size={14}/> Community</button>
           </nav>
           <div className="masthead-meta">
             <span className="environment"><i /> {screenActive ? 'TELA CONECTADA' : market === 'OTC' ? otcFeed.state === 'live' ? 'QUOTEX OTC AO VIVO' : otcFeed.state.toUpperCase() : liveFeed.state === 'live' ? 'FOREX AO VIVO' : liveFeed.state.toUpperCase()}</span>
@@ -332,8 +375,14 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
       </header>
 
       <main className="workspace">
-        {activePage === 'community' ? <Community username="1joao.dev" /> : <>
-        <section className="market-masthead" id="mercado">
+        <div className="page-content" key={activePage}>
+          {pageMeta && <section className="page-titlebar">
+            <div><span className="page-title-kicker">{pageMeta.index} / {pageMeta.label}</span><h1>{pageMeta.title}</h1><p>{pageMeta.description}</p></div>
+            <div className="page-title-state"><span><i/> CANDLEX / PRIVATE TERMINAL</span><strong>{market} <b>·</b> {asset}</strong></div>
+          </section>}
+        
+{activePage === 'overview' && <>
+<section className="market-masthead" id="mercado">
           <div className="market-masthead-topline">
             <div className="market-masthead-brand"><b>CX / 01</b><span>/</span> MARKET INTELLIGENCE</div>
             <div className={`market-masthead-connection ${feedReady ? 'is-live' : 'is-waiting'}`}><i />{feedReady ? 'MARKET FEED CONNECTED' : market === 'OTC' ? 'OTC FEED AWAITING' : 'CONNECTING TO FOREX FEED'}</div>
@@ -377,8 +426,28 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           </div>
           <div className="market-masthead-bottomline"><span>READ STRUCTURE, NOT NOISE</span><span>01 — {market} SCANNER</span><span>CANDLEX TERMINAL</span></div>
         </section>
+<section className="overview-launch-grid" aria-label="Atalhos do CandleX">
+  <button className="overview-launch-card launch-market" onClick={() => startPageTransition('market')}>
+    <span className="launch-card-index">01 / MARKET DATA</span><span className="launch-card-icon"><BarChart3 size={20}/></span>
+    <strong>Dados de mercado</strong><small>Gráficos, cotações e conexão com as fontes de dados.</small><span className="launch-card-action">ABRIR TERMINAL <ArrowRight size={14}/></span>
+  </button>
+  <button className="overview-launch-card launch-analysis" onClick={() => startPageTransition('analysis')}>
+    <span className="launch-card-index">02 / SIGNAL ENGINE</span><span className="launch-card-icon"><Sparkles size={20}/></span>
+    <strong>Análise inteligente</strong><small>Confirmação técnica, momentum e leitura dos filtros.</small><span className="launch-card-action">VER ANÁLISE <ArrowRight size={14}/></span>
+  </button>
+  <button className="overview-launch-card launch-journal" onClick={() => startPageTransition('journal')}>
+    <span className="launch-card-index">03 / JOURNAL</span><span className="launch-card-icon"><Activity size={20}/></span>
+    <strong>Diário de sinais</strong><small>Acompanhe suas leituras e registre os resultados manualmente.</small><span className="launch-card-action">ABRIR DIÁRIO <ArrowRight size={14}/></span>
+  </button>
+  <button className="overview-launch-card launch-community" onClick={() => startPageTransition('community')}>
+    <span className="launch-card-index">04 / COMMUNITY</span><span className="launch-card-icon"><Users size={20}/></span>
+    <strong>Comunidade</strong><small>Compartilhe ideias, tire dúvidas e aprenda com outros membros.</small><span className="launch-card-action">ENTRAR NA COMUNIDADE <ArrowRight size={14}/></span>
+  </button>
+</section>
+</>}
 
-        <section className="market-controls" aria-label="Configuração de mercado">
+{activePage === 'market' && <>
+<section className="market-controls" aria-label="Configuração de mercado">
           <div className="control-market">
             <span className="control-label">MERCADO</span>
             <div className="market-toggle">
@@ -402,8 +471,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           </div>
           <div className={`feed-status feed-${market === 'OTC' ? otcFeed.state : liveFeed.state}`}><span className="feed-status-dot" /><span>{screenActive ? 'CAPTURA DE TELA' : market === 'OTC' ? otcFeed.state === 'live' ? 'QUOTEX OTC AO VIVO' : otcFeed.state.toUpperCase() : liveFeed.state === 'live' ? 'FOREX AO VIVO' : liveFeed.state.toUpperCase()}</span></div>
         </section>
-
-        <section className="screen-panel" id="screen-analyzer">
+<section className="screen-panel" id="screen-analyzer">
           <div className="screen-panel-head">
             <div className="import-copy">
               <div className="import-icon"><Activity size={18} /></div>
@@ -453,9 +521,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
             {importError && <div className="import-message error-message">{importError}</div>}
           </details>
         </section>
-
-        <section className="primary-grid">
-          <article className="chart-board">
+<section className="market-chart-page"><article className="chart-board">
             <div className="chart-header">
               <div>
                 <div className="kicker"><span>02</span> / LIVE MARKET CHART</div>
@@ -501,9 +567,11 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
               <span><i className="legend-bull" /> Candle de alta</span><span><i className="legend-bear" /> Candle de baixa</span>
               <span className="chart-disclaimer">Intervalo selecionado: {timeframe}</span>
             </div>
-          </article>
+          </article></section>
+</>}
 
-          <aside className="intelligence-board" id="intelligence">
+{activePage === 'analysis' && <>
+<section className="analysis-signal-page"><aside className="intelligence-board" id="intelligence">
             <div className="intel-topline"><span><Sparkles size={14} /> CANDLEX SIGNAL ENGINE</span><span className="intel-version">CX / CORE</span></div>
             <div className={`signal-emblem ${signalClass}`}>
               {signal.direction === 'CALL' ? <ArrowUpRight size={31} /> : signal.direction === 'PUT' ? <ArrowDownRight size={31} /> : <Bot size={29} />}
@@ -516,10 +584,8 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
             <div className="signal-confidence"><div><span>{timeframe === '5s' ? 'FILTROS CONFIRM' : 'CONFLUÊNCIA TÉCNICA'}</span><strong>{signal.confidence ? timeframe === '5s' ? `${signal.confidence}/6` : `${signal.confidence}%` : '—'}</strong></div><div className="confidence-track"><i style={{ width: `${timeframe === '5s' ? signal.confidence / 6 * 100 : signal.confidence}%` }} /></div><small>{screenActive ? 'Pixels não são preços negociáveis.' : !hasLiveForex ? 'Sem dados ao vivo, não há sinal.' : timeframe === '5s' ? '6 filtros precisam passar. Pontuação de confluência, não probabilidade de acerto.' : 'Critérios técnicos, não probabilidade de acerto.'}</small></div>
             <button className="register-signal" disabled={screenActive || signal.direction === 'AGUARDAR'} onClick={registerSignal}><Target size={15} /> Registrar sinal no diário</button>
             <div className="intel-foot"><ShieldCheck size={14} /> Você decide e executa qualquer entrada manualmente.</div>
-          </aside>
-        </section>
-
-        <section className="readout-strip" id="scanner">
+          </aside></section>
+<section className="readout-strip" id="scanner">
           <div className="readout-heading"><span className="kicker"><span>03</span> / MARKET READOUT</span><span className="readout-state">{candles.length} CANDLES · {screenActive ? 'CAPTURA VISUAL' : hasLiveForex ? `${liveFeed.ticks.length} TICKS AO VIVO` : market === 'OTC' ? 'SEM FEED OTC' : 'SEM FEED AO VIVO'}</span></div>
           <div className="readout-items">
             <Readout label="TENDÊNCIA / EMA 9 × 21" value={screenActive ? 'Aguardando dados OHLC' : timeframe === '5s' ? (market === 'OTC' ? confirmOTC5s.trend : confirm5s.trend) === 'UP' ? 'Alta' : (market === 'OTC' ? confirmOTC5s.trend : confirm5s.trend) === 'DOWN' ? 'Baixa' : (market === 'OTC' ? confirmOTC5s.trend : confirm5s.trend) === 'MIXED' ? 'Mista' : '—' : signal.emaFast === null || signal.emaSlow === null ? 'Dados insuficientes' : signal.emaFast > signal.emaSlow ? 'Alta' : signal.emaFast < signal.emaSlow ? 'Baixa' : 'Neutra'} icon={<TrendingUp size={16} />} />
@@ -529,9 +595,16 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
             <Readout label="ÚLTIMO PREÇO" value={screenActive ? 'Visual / sem cotação' : latestPrice === null ? '—' : formatPrice(latestPrice)} icon={<Activity size={16} />} />
           </div>
         </section>
+<section className="analysis-method-page"><article className="method-board">
+            <div className="kicker"><span>05</span> / OUR APPROACH</div>
+            <h3>Think clearly.<br /><em>Trade consciously.</em></h3>
+            <p>Modo Confirm 5s exige 60 candles fechados, sequência temporal regular, cotação recente, EMA 9/21 alinhadas, RSI em faixa moderada, força do candle e volatilidade normal. Forex e OTC são fontes separadas; o OTC vem da API independente OTCharts e não envia ordens.</p>
+            <p className="method-note">A pontuação de confluência é um critério interno, não uma taxa de acerto medida.</p>
+          </article></section>
+</>}
 
-        <section className="lower-grid" id="journal">
-          <article className="journal-board">
+{activePage === 'journal' && <>
+<section className="journal-page"><article className="journal-board">
             <div className="section-heading">
               <div><div className="kicker"><span>04</span> / SIGNAL JOURNAL</div><h3>Opportunity history</h3></div>
               <span className="empty-counter">{journal.length} REGISTROS</span>
@@ -543,23 +616,34 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                 {item.result === 'PENDING' ? <div className="journal-actions"><button onClick={() => setResult(item.id,'WIN')}>WIN</button><button onClick={() => setResult(item.id,'LOSS')}>LOSS</button><button onClick={() => setResult(item.id,'SKIP')}>IGNORAR</button></div> : <span className={`journal-result ${item.result.toLowerCase()}`}>{item.result}</span>}
               </div>)}
             </div> : <div className="journal-empty"><div className="journal-mark"><BarChart3 size={20} /></div><div><strong>Nenhum sinal registrado.</strong><p>Quando o motor identificar CALL ou PUT, você poderá salvar a leitura e registrar manualmente o resultado.</p></div></div>}
-          </article>
-          <article className="method-board">
-            <div className="kicker"><span>05</span> / OUR APPROACH</div>
-            <h3>Think clearly.<br /><em>Trade consciously.</em></h3>
-            <p>Modo Confirm 5s exige 60 candles fechados, sequência temporal regular, cotação recente, EMA 9/21 alinhadas, RSI em faixa moderada, força do candle e volatilidade normal. Forex e OTC são fontes separadas; o OTC vem da API independente OTCharts e não envia ordens.</p>
-            <p className="method-note">A pontuação de confluência é um critério interno, não uma taxa de acerto medida.</p>
-          </article>
-        </section>
+          </article></section>
+</>}
 
-        <footer className="site-footer">
+{activePage === 'community' && <Community username="1joao.dev" />}
+
+<footer className="site-footer">
           <Brand />
           <span>FERRAMENTA DE ESTUDO E ANÁLISE · NÃO É RECOMENDAÇÃO FINANCEIRA</span>
           <span>© 2026 CANDLEX</span>
         </footer>
-        </>}
+        </div>
+        <footer className="site-footer">
+          <Brand onHome={() => startPageTransition('overview')} />
+          <span>FERRAMENTA DE ESTUDO E ANÁLISE · NÃO É RECOMENDAÇÃO FINANCEIRA</span>
+          <span>© 2026 CANDLEX</span>
+        </footer>
       </main>
       <CandlynxCompanion />
+      {isPageTransitioning && <div className="candlynx-page-transition" role="status" aria-live="polite">
+        <div className="candlynx-transition-content">
+          <div className="candlynx-transition-orbit"><span/><span/></div>
+          <CandlynxArt className="candlynx-transition-mascot" />
+          <span className="candlynx-transition-kicker">CANDLEX NAVIGATION PROTOCOL</span>
+          <strong>O Candlynx está preparando o próximo espaço.</strong>
+          <small>ABRINDO {pendingPage?.replace('-', ' ').toUpperCase() ?? 'CANDLEX'}</small>
+          <i className="candlynx-transition-progress"><b/></i>
+        </div>
+      </div>}
     </div>
   );
 }
