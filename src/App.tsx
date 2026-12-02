@@ -24,8 +24,8 @@ function Brand() {
 }
 
 function App() {
-  const [market, setMarket] = useState<'Forex' | 'OTC'>('OTC');
-  const [asset, setAsset] = useState('EUR/USD OTC');
+  const [market, setMarket] = useState<'Forex' | 'OTC'>('Forex');
+  const [asset, setAsset] = useState('EUR/USD');
   const [timeframe, setTimeframe] = useState('5s');
   const [mobileNav, setMobileNav] = useState(false);
   const [ticks, setTicks] = useState<Tick[]>([]);
@@ -292,10 +292,10 @@ function App() {
             {mobileNav ? <X size={19} /> : <Menu size={19} />}
           </button>
           <nav className={mobileNav ? 'main-nav nav-open' : 'main-nav'}>
-            <a className="nav-link active" href="#mercado" onClick={() => setMobileNav(false)}>Terminal</a>
-            <a className="nav-link" href="#scanner" onClick={() => setMobileNav(false)}>Scanner</a>
-            <a className="nav-link" href="#intelligence" onClick={() => setMobileNav(false)}>Intelligence</a>
-            <a className="nav-link" href="#journal" onClick={() => setMobileNav(false)}>Diário</a>
+            <a className="nav-link active" href="#mercado" onClick={() => setMobileNav(false)}>Overview</a>
+            <a className="nav-link" href="#scanner" onClick={() => setMobileNav(false)}>Market data</a>
+            <a className="nav-link" href="#intelligence" onClick={() => setMobileNav(false)}>AI analysis</a>
+            <a className="nav-link" href="#journal" onClick={() => setMobileNav(false)}>Journal</a>
           </nav>
           <div className="masthead-meta">
             <span className="environment"><i /> {screenActive ? 'TELA CONECTADA' : market === 'Forex' && liveFeed.state === 'live' ? 'FOREX AO VIVO' : market === 'OTC' ? 'OTC SEM FEED' : liveFeed.state.toUpperCase()}</span>
@@ -307,9 +307,9 @@ function App() {
       <main className="workspace">
         <section className="intro" id="mercado">
           <div className="intro-copy">
-            <div className="kicker"><span>01</span> / OBSERVATÓRIO DE MERCADO</div>
+            <div className="kicker"><span>01</span> / CANDLEX INTELLIGENCE PLATFORM</div>
             <h1>Leia o ritmo.<br /><em>Não adivinhe.</em></h1>
-            <p>Dados Forex em tempo real via feed independente. Candles de 5 segundos construídos a partir de ticks, com validação de atraso e origem.</p>
+            <p>Inteligência de mercado para opções binárias. Leia tendência, momentum e confirmação em tempo real — com análise separada para Forex e OTC.</p>
           </div>
           <div className="intro-aside">
             <div className="aside-orbit">
@@ -325,8 +325,8 @@ function App() {
           <div className="control-market">
             <span className="control-label">MERCADO</span>
             <div className="market-toggle">
-              <button className={market === 'Forex' ? 'chosen' : ''} onClick={() => changeMarket('Forex')}>Forex</button>
-              <button className={market === 'OTC' ? 'chosen' : ''} onClick={() => changeMarket('OTC')}>OTC</button>
+              <button className={market === 'Forex' ? 'chosen' : ''} onClick={() => changeMarket('Forex')}>Forex Live</button>
+              <button className={market === 'OTC' ? 'chosen' : ''} onClick={() => changeMarket('OTC')}>Binary OTC</button>
             </div>
           </div>
           <div className="control-asset">
@@ -401,7 +401,7 @@ function App() {
           <article className="chart-board">
             <div className="chart-header">
               <div>
-                <div className="kicker"><span>02</span> / PRICE ACTION</div>
+                <div className="kicker"><span>02</span> / LIVE MARKET CHART</div>
                 <div className="asset-heading">{asset}<span className="asset-type">{market}</span></div>
                 <div className="quote-line">
                   <strong>{screenActive ? 'LEITURA VISUAL' : latestPrice === null ? '—.———' : formatPrice(latestPrice)}</strong>
@@ -476,7 +476,7 @@ function App() {
         <section className="lower-grid" id="journal">
           <article className="journal-board">
             <div className="section-heading">
-              <div><div className="kicker"><span>04</span> / TRADE JOURNAL</div><h3>Registro de sinais</h3></div>
+              <div><div className="kicker"><span>04</span> / SIGNAL JOURNAL</div><h3>Opportunity history</h3></div>
               <span className="empty-counter">{journal.length} REGISTROS</span>
             </div>
             {journal.length ? <div className="journal-list">
@@ -488,8 +488,8 @@ function App() {
             </div> : <div className="journal-empty"><div className="journal-mark"><BarChart3 size={20} /></div><div><strong>Nenhum sinal registrado.</strong><p>Quando o motor identificar CALL ou PUT, você poderá salvar a leitura e registrar manualmente o resultado.</p></div></div>}
           </article>
           <article className="method-board">
-            <div className="kicker"><span>05</span> / MÉTODO</div>
-            <h3>Primeiro observar.<br /><em>Depois validar.</em></h3>
+            <div className="kicker"><span>05</span> / OUR APPROACH</div>
+            <h3>Think clearly.<br /><em>Trade consciously.</em></h3>
             <p>Modo Confirm 5s opera apenas com candles construídos a partir de ticks do feed ao vivo. Exige 60 candles fechados, sequência temporal regular, cotação recente, EMA 9/21 alinhadas, RSI em faixa moderada, força do candle e volatilidade normal. O feed Forex é independente e não replica OTC da Quotex.</p>
             <p className="method-note">A pontuação de confluência é um critério interno, não uma taxa de acerto medida.</p>
           </article>
