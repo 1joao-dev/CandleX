@@ -26,6 +26,7 @@ A tela de acesso usa uma senha única configurada no servidor por `CANDLEX_ACCES
 
 ## Variáveis de ambiente
 
+- `CANDLEX_OWNER_USERNAME` — usuário do proprietário, definido como variável privada.
 - `CANDLEX_ACCESS_PASSWORD` — senha privada do CandleX, definida pelo proprietário.
 - `CANDLEX_SESSION_SECRET` — segredo HMAC de sessão (já criado no ambiente Vercel do projeto).
 - `OTCHARTS_API_KEY` — chave de leitura OTCharts para candles e streaming Quotex OTC.
