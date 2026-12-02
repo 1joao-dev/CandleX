@@ -1,50 +1,50 @@
-# CandleX — Smart Candle Analytics
+# CandleX — Screen Analyzer
 
-Plataforma de análise para opções binárias com foco em Forex e OTC. O usuário recebe leituras técnicas e realiza qualquer entrada manualmente.
+Plataforma de análise visual para gráficos de opções binárias, com foco em Forex e OTC. O usuário observa o resultado e realiza qualquer entrada manualmente.
 
-## Funcionalidades implementadas
+## Screen Analyzer (experimental)
 
-- Importação local de CSV com observações de preço e timestamp.
-- Agregação de observações em candles OHLC por período selecionado.
-- Indicadores EMA 9, EMA 21, RSI 14 e momentum de três candles.
-- Motor heurístico de leitura: CALL, PUT ou AGUARDAR.
-- Índice de confluência técnica explicável (não é probabilidade de acerto).
-- Diário local de sinais com marcação manual WIN, LOSS ou IGNORAR.
-- Interface responsiva com tema escuro.
+- Usa `navigator.mediaDevices.getDisplayMedia` para o usuário compartilhar uma aba ou janela.
+- O usuário seleciona manualmente a região do gráfico.
+- A análise de pixels acontece localmente no navegador, sem enviar imagens para um servidor.
+- Detecta agrupamentos de pixels verdes/vermelhos e estima geometria de candles.
+- Atualiza a leitura visual aproximadamente a cada 1,2 segundo enquanto a captura estiver ativa.
+- A captura pode ser encerrada pelo usuário ou pelo controle nativo de compartilhamento do navegador.
 
-## Formato de dados aceito
+**Limitações importantes:** isto não é uma integração oficial com a Quotex. O navegador não recebe os preços internos, ticks, timestamps ou OHLC do broker; a geometria é estimada a partir de pixels. Cores, zoom, tema, indicadores, linhas, compressão e layout podem gerar falsos candles. A pontuação técnica derivada de coordenadas visuais não é uma probabilidade de acerto e não deve ser usada como sinal operacional sem validação extensa. Testar somente em conta demo. Não há execução automática.
 
-CSV com cabeçalho:
+## Motor técnico
+
+- EMA 9 e EMA 21.
+- RSI 14.
+- Momentum de três candles.
+- Saída CALL, PUT ou AGUARDAR quando existem dados suficientes.
+- Índice de confluência heurístico, não taxa de acerto calibrada.
+
+## Dados históricos opcionais
+
+O modo CSV permanece disponível como alternativa para testes offline. Formato:
 
 ```csv
 timestamp,price
 2026-12-01T10:00:00Z,1.08520
 2026-12-01T10:00:01Z,1.08524
-2026-12-01T10:00:02Z,1.08518
 ```
 
-Também aceita timestamp Unix em segundos ou milissegundos e separador ponto e vírgula. A coluna de preço pode se chamar `price` ou `close`. Para formar candles de 5 segundos úteis, forneça observações de preço com frequência suficiente. São necessários pelo menos 22 candles para o motor emitir CALL ou PUT; antes disso, ele retorna AGUARDAR.
+Aceita timestamp ISO ou Unix em segundos/milissegundos. O CSV não é necessário para usar o Screen Analyzer.
 
-## Estado da integração de mercado
+## Privacidade e permissões
 
-**Ainda não existe feed de cotações em tempo real conectado.** O CSV é uma entrada manual para testar e utilizar o motor com dados históricos ou exportados. Os dados importados não são tratados como cotações atuais.
-
-A Quotex não publica uma API oficial para desenvolvedores. A OTCharts oferece um feed independente de leitura para Quotex, mas o nível gratuito descrito pelo provedor não inclui transmissão ao vivo; o streaming começa em plano pago. Qualquer feed de terceiros precisa ser identificado como independente e validado contra a plataforma. Nunca compartilhar login, senha ou token de sessão da corretora.
-
-## Segurança e escopo
-
-- Sem login na corretora.
-- Sem envio de ordens ou execução automática.
-- Sem promessas de rentabilidade.
-- O índice de confluência é uma pontuação interna de regras técnicas, não uma taxa de acerto nem uma probabilidade calibrada.
-- OTC é um mercado de cotações próprias da plataforma; não deve ser confundido com o mercado Forex interbancário.
+- A captura de tela requer ação explícita do usuário e permissão do navegador.
+- O usuário deve compartilhar apenas a aba/janela desejada.
+- Não solicitar nem armazenar senha, cookie ou token da Quotex.
+- Não há envio de ordens.
 
 ## Stack
 
-- React + TypeScript
-- Vite
-- Lucide React
-- CSS responsivo
+- React + TypeScript + Vite
+- Captura de tela via MediaDevices API
+- Processamento local via Canvas 2D
 
 ## Executar localmente
 
@@ -53,16 +53,10 @@ npm install
 npm run dev
 ```
 
-## Build
-
-```bash
-npm run build
-```
-
 ## Próximas etapas
 
-1. Validar uma fonte de cotações Forex e OTC compatível com o CandleX.
-2. Criar um backend seguro para credenciais do provedor e streaming de ticks.
-3. Implementar análise contínua em tempo real e sincronização de relógio.
-4. Criar backtesting com metodologia, amostra e resultados verificáveis.
-5. Só depois adicionar a camada explicativa de IA via n8n.
+1. Validar detecção de candles em capturas reais da interface Quotex.
+2. Adicionar calibração por tema/cores e exclusão de indicadores/elementos da tela.
+3. Comparar candles visuais com dados de referência para medir erro.
+4. Somente depois avaliar uso de sinais derivados dessa captura.
+5. Adicionar a camada explicativa de IA quando a leitura de dados estiver validada.
