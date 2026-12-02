@@ -1,50 +1,57 @@
-# CandleX — Screen Analyzer
+# CandleX — Live Market Lab
 
-Plataforma de análise visual para gráficos de opções binárias, com foco em Forex e OTC. O usuário observa o resultado e realiza qualquer entrada manualmente.
+Plataforma de leitura técnica para Forex e OTC, com expiração-alvo de 5 segundos e decisão manual pelo usuário.
 
-## Screen Analyzer (experimental)
+## Feed Forex ao vivo
 
-- Usa `navigator.mediaDevices.getDisplayMedia` para o usuário compartilhar uma aba ou janela.
-- O usuário seleciona manualmente a região do gráfico.
-- A análise de pixels acontece localmente no navegador, sem enviar imagens para um servidor.
-- Detecta agrupamentos de pixels verdes/vermelhos e estima geometria de candles.
-- Atualiza a leitura visual aproximadamente a cada 1,2 segundo enquanto a captura estiver ativa.
-- A captura pode ser encerrada pelo usuário ou pelo controle nativo de compartilhamento do navegador.
+O terminal integra o feed público da biquote:
 
-**Limitações importantes:** isto não é uma integração oficial com a Quotex. O navegador não recebe os preços internos, ticks, timestamps ou OHLC do broker; a geometria é estimada a partir de pixels. Cores, zoom, tema, indicadores, linhas, compressão e layout podem gerar falsos candles. A pontuação técnica derivada de coordenadas visuais não é uma probabilidade de acerto e não deve ser usada como sinal operacional sem validação extensa. Testar somente em conta demo. Não há execução automática.
+- Conexão SignalR em `https://biquote.io/hubs/tick`.
+- Não exige API key ou cadastro para endpoints públicos de leitura, conforme documentação do provedor.
+- Carrega histórico recente de ticks por REST e depois recebe atualizações por streaming.
+- Usa `mid` como preço de referência (média entre bid e ask) para construir candles OHLC locais.
+- Exibe bid, ask, spread, timestamp, origem e estado da cotação.
+- Marca dados atrasados/mercado fechado e bloqueia oportunidades quando a cotação não está fresca.
+- Reconecta automaticamente e permite reconexão manual.
 
-## Motor técnico
+**Limitação de mercado:** esse feed é independente da Quotex e não reproduz a cotação da corretora. Não use os preços Forex desse provedor como substitutos dos ativos OTC da Quotex. O feed é uma fonte de mercado de terceiros, não uma fita consolidada oficial de câmbio.
 
-- Perfil Confirm 5s (experimental): exige pelo menos 60 candles fechados, espaçamento de 5 segundos, dado recente e seis filtros simultâneos: EMA 9 acima/abaixo da EMA 21, inclinação da EMA rápida, RSI em faixa moderada, sequência de fechamentos, candle com corpo dominante e volatilidade normal.
-- A saída do filtro é um candidato de estudo, não uma ordem ou promessa de acerto.
-- O filtro bloqueia dados atrasados, candles ainda em formação e séries com espaçamento irregular.
-- EMA 9/21, RSI 14 e momentum permanecem disponíveis no motor geral.
-- Qualquer pontuação representa filtros aprovados, nunca probabilidade de lucro.
+## OTC
 
-## Dados históricos opcionais
+OTC permanece bloqueado quando não há uma fonte específica, autorizada e validada para o ativo. O CandleX não mistura preços Forex com cotações OTC e não lê credenciais, cookies ou sessão da Quotex.
 
-O modo CSV permanece disponível como alternativa para testes offline. Formato:
+## Gráfico e candles
 
-```csv
-timestamp,price
-2026-12-01T10:00:00Z,1.08520
-2026-12-01T10:00:01Z,1.08524
-```
+- Candles de 5 segundos construídos a partir dos ticks recebidos.
+- OHLC local com timestamps do provedor.
+- Timeframes adicionais calculados a partir dos mesmos ticks em memória.
+- Indicador explícito quando não há feed ou quando os dados ficam atrasados.
+- CSV é mantido apenas como ferramenta de teste offline; dados importados não liberam sinais.
 
-Aceita timestamp ISO ou Unix em segundos/milissegundos. O CSV não é necessário para usar o Screen Analyzer.
+## Estratégia Confirm 5s (experimental)
 
-## Privacidade e permissões
+- Requer no mínimo 60 candles fechados.
+- Verifica regularidade temporal dos candles e frescor da última cotação.
+- Exige seis filtros simultâneos: EMA 9/21 alinhadas, inclinação da EMA rápida, RSI em faixa moderada, sequência de fechamentos, candle com corpo dominante e volatilidade normal.
+- Sem todos os filtros, sem dados recentes ou sem feed Forex ao vivo: `AGUARDAR`.
+- A contagem de filtros não é probabilidade de acerto e não representa vantagem estatística comprovada.
 
-- A captura de tela requer ação explícita do usuário e permissão do navegador.
-- O usuário deve compartilhar apenas a aba/janela desejada.
-- Não solicitar nem armazenar senha, cookie ou token da Quotex.
-- Não há envio de ordens.
+## Screen Analyzer
+
+A captura de tela permanece como ferramenta auxiliar de inspeção visual. Pixels não são preços, OHLC ou timestamps de mercado e não podem alimentar o motor de oportunidades.
+
+## Segurança e escopo
+
+- Somente leitura de dados públicos de mercado.
+- Sem integração de login, senha, cookies ou tokens da Quotex.
+- Sem envio de ordens, cliques automáticos ou execução de operações.
+- Testar qualquer hipótese em ambiente demo e medir os resultados incluindo payout, spread, latência e diferenças entre o provedor e a corretora.
 
 ## Stack
 
 - React + TypeScript + Vite
-- Captura de tela via MediaDevices API
-- Processamento local via Canvas 2D
+- Microsoft SignalR client
+- biquote public market-data API
 
 ## Executar localmente
 
@@ -55,8 +62,8 @@ npm run dev
 
 ## Próximas etapas
 
-1. Validar detecção de candles em capturas reais da interface Quotex.
-2. Adicionar calibração por tema/cores e exclusão de indicadores/elementos da tela.
-3. Comparar candles visuais com dados de referência para medir erro.
-4. Somente depois avaliar uso de sinais derivados dessa captura.
-5. Adicionar a camada explicativa de IA quando a leitura de dados estiver validada.
+1. Confirmar o formato real do histórico de ticks e a estabilidade do streaming em execução.
+2. Validar timestamps, gaps, spread e latência em vários períodos.
+3. Comparar Forex feed com a cotação da corretora apenas para estudo, sem assumir equivalência.
+4. Implementar replay/backtest com ticks históricos e resultado líquido condicionado ao payout.
+5. Integrar OTC somente após selecionar uma fonte específica e validar os seus dados.
