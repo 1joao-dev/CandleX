@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, useEffect } from 'react';
 import {
   Activity, ArrowDownRight, ArrowUpRight, BarChart3, Bot, CandlestickChart,
   ChevronDown, CircleDot, Clock3, Menu, ShieldCheck, Sparkles, Target,
-  TrendingUp, Waves, X, Zap, Upload, FileSpreadsheet, CheckCircle2, LockKeyhole, Eye, EyeOff, ArrowRight, LogOut, UserRound,
+  TrendingUp, Waves, X, Zap, Upload, FileSpreadsheet, CheckCircle2, LockKeyhole, Eye, EyeOff, ArrowRight, LogOut, UserRound, Users,
 } from 'lucide-react';
 import { analyzeCandles, buildCandles, parseMarketCsv, type Candle, type Tick } from './lib/engine';
 import { scanChartPixels, type Crop, type VisualScan } from './lib/screenAnalyzer';
