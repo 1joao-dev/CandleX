@@ -450,3 +450,6 @@ body { background: #101614; color: #e8ece8; }
   .screen-metrics > div { padding: 9px; }
   .screen-metrics span { font-size: 6px; }
 }
+
+.reset-crop { margin-left: 10px; border: 0; background: transparent; color: #77d7b4; font: 7px var(--mono); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.reset-crop:hover { color: #f0a184; }
