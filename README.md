@@ -15,11 +15,11 @@ Plataforma de análise visual para gráficos de opções binárias, com foco em 
 
 ## Motor técnico
 
-- EMA 9 e EMA 21.
-- RSI 14.
-- Momentum de três candles.
-- Saída CALL, PUT ou AGUARDAR quando existem dados suficientes.
-- Índice de confluência heurístico, não taxa de acerto calibrada.
+- Perfil Confirm 5s (experimental): exige pelo menos 60 candles fechados, espaçamento de 5 segundos, dado recente e seis filtros simultâneos: EMA 9 acima/abaixo da EMA 21, inclinação da EMA rápida, RSI em faixa moderada, sequência de fechamentos, candle com corpo dominante e volatilidade normal.
+- A saída do filtro é um candidato de estudo, não uma ordem ou promessa de acerto.
+- O filtro bloqueia dados atrasados, candles ainda em formação e séries com espaçamento irregular.
+- EMA 9/21, RSI 14 e momentum permanecem disponíveis no motor geral.
+- Qualquer pontuação representa filtros aprovados, nunca probabilidade de lucro.
 
 ## Dados históricos opcionais
 
