@@ -1,3 +1,5 @@
+declare const process: { env: Record<string, string | undefined> };
+
 export const config = { runtime: "edge" };
 
 const allowed = new Set(["EURUSD_otc", "GBPUSD_otc", "USDJPY_otc", "AUDUSD_otc", "BTCUSD_otc"]);
