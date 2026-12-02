@@ -8,10 +8,12 @@ import { analyzeCandles, buildCandles, parseMarketCsv, type Candle, type Tick } 
 import { scanChartPixels, type Crop, type VisualScan } from './lib/screenAnalyzer';
 import { evaluateConfirm5s } from './lib/confirmStrategy';
 import { createBiquoteFeed, type FeedSnapshot } from './lib/liveFeed';
+import { createQuotexFeed, type QuotexSnapshot } from './lib/quotexFeed';
 
 const forexAssets = ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD', 'USD/CHF'];
 const otcAssets = ['EUR/USD OTC', 'GBP/USD OTC', 'USD/JPY OTC', 'AUD/USD OTC', 'BTC/USD OTC'];
 const intervals: Record<string, number> = { '5s': 5, '15s': 15, '1m': 60, '5m': 300 };
+const otcSymbols: Record<string, string> = { 'EUR/USD OTC': 'EURUSD_otc', 'GBP/USD OTC': 'GBPUSD_otc', 'USD/JPY OTC': 'USDJPY_otc', 'AUD/USD OTC': 'AUDUSD_otc', 'BTC/USD OTC': 'BTCUSD_otc' };
 
 type JournalItem = { id: string; asset: string; market: string; direction: string; at: number; result: 'WIN' | 'LOSS' | 'SKIP' | 'PENDING' };
 
@@ -30,6 +32,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [mobileNav, setMobileNav] = useState(false);
   const [ticks, setTicks] = useState<Tick[]>([]);
   const [feedRetry, setFeedRetry] = useState(0);
+  const [otcFeed, setOtcFeed] = useState<QuotexSnapshot>({ state: 'unsupported', symbol: '', candles: [], latestPrice: null, lastQuoteAt: null, message: 'Conecte a fonte OTCharts para habilitar o feed OTC.' });
   const [liveFeed, setLiveFeed] = useState<FeedSnapshot>({
     state: 'unsupported', ticks: [], symbol: '', source: '—',
     message: 'Selecione Forex para conectar ao feed público. OTC não é fornecido por esta fonte.',
@@ -57,18 +60,23 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   const liveCandles = useMemo(() => buildCandles(liveFeed.ticks, intervals[timeframe]), [liveFeed.ticks, timeframe]);
   const liveClosed5s = useMemo(() => buildCandles(liveFeed.ticks, 5).filter(c => c.time + 5000 <= Date.now()), [liveFeed.ticks, liveFeed.state]);
   const confirm5s = useMemo(() => evaluateConfirm5s(liveClosed5s), [liveClosed5s, liveFeed.state]);
+  const otcClosed5s = useMemo(() => otcFeed.candles.filter(c => c.time + 5000 <= Date.now()), [otcFeed.candles, otcFeed.state]);
+  const confirmOTC5s = useMemo(() => evaluateConfirm5s(otcClosed5s), [otcClosed5s, otcFeed.state]);
+  const hasLiveOTC = market === 'OTC' && otcFeed.state === 'live' && otcFeed.candles.length > 0;
   const hasLiveForex = market === 'Forex' && liveFeed.state === 'live' && liveFeed.ticks.length > 0;
-  const candles = hasLiveForex ? liveCandles : market === 'OTC' ? [] : importedCandles;
-  const rawSignal = timeframe === '5s' ? confirm5s.signal : analyzeCandles(hasLiveForex ? liveCandles.filter(c => c.time + intervals[timeframe] * 1000 <= Date.now()) : []);
-  const signal = screenActive || !hasLiveForex
+  const candles = hasLiveOTC ? otcFeed.candles : hasLiveForex ? liveCandles : market === 'OTC' ? [] : importedCandles;
+  const selectedClosedCandles = candles.filter(c => c.time + intervals[timeframe] * 1000 <= Date.now());
+  const rawSignal = timeframe === '5s' ? market === 'OTC' ? confirmOTC5s.signal : confirm5s.signal : analyzeCandles(selectedClosedCandles);
+  const feedReady = market === 'OTC' ? hasLiveOTC : hasLiveForex;
+  const signal = screenActive || !feedReady
     ? { ...rawSignal, direction: 'AGUARDAR' as const, confidence: 0, reason: screenActive
       ? 'A captura visual não fornece preços OHLC reais. Sinais bloqueados.'
       : market === 'OTC'
-        ? 'Feed OTC independente não conectado. Não substituímos cotações OTC por Forex.'
+        ? otcFeed.message || 'Aguardando fonte OTC da Quotex.'
         : liveFeed.message || 'Aguardando uma fonte de preços ao vivo confiável.' }
     : rawSignal;
   const activeTicks = hasLiveForex ? liveFeed.ticks : [];
-  const latestPrice = hasLiveForex && activeTicks.length ? activeTicks[activeTicks.length - 1].price : null;
+  const latestPrice = market === 'OTC' ? otcFeed.latestPrice : hasLiveForex && activeTicks.length ? activeTicks[activeTicks.length - 1].price : null;
   const chartCandles = candles.slice(-32);
   const priceRange = chartCandles.length
     ? { min: Math.min(...chartCandles.map(c => c.low)), max: Math.max(...chartCandles.map(c => c.high)) }
@@ -104,6 +112,21 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     });
     const feed = createBiquoteFeed(symbol, setLiveFeed);
     return () => { void feed.stop(); };
+  }, [market, asset, feedRetry]);
+
+  useEffect(() => {
+    if (market !== 'OTC') {
+      setOtcFeed({ state: 'unsupported', symbol: '', candles: [], latestPrice: null, lastQuoteAt: null, message: 'Selecione OTC para conectar ao feed Quotex.' });
+      return;
+    }
+    const symbol = otcSymbols[asset];
+    if (!symbol) {
+      setOtcFeed({ state: 'error', symbol: '', candles: [], latestPrice: null, lastQuoteAt: null, message: 'Ativo OTC não mapeado.' });
+      return;
+    }
+    setOtcFeed({ state: 'connecting', symbol, candles: [], latestPrice: null, lastQuoteAt: null, message: 'Conectando à fonte OTC...' });
+    const feed = createQuotexFeed(symbol, setOtcFeed);
+    return () => feed.stop();
   }, [market, asset, feedRetry]);
 
   useEffect(() => {
@@ -298,7 +321,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
             <a className="nav-link" href="#journal" onClick={() => setMobileNav(false)}>Journal</a>
           </nav>
           <div className="masthead-meta">
-            <span className="environment"><i /> {screenActive ? 'TELA CONECTADA' : market === 'Forex' && liveFeed.state === 'live' ? 'FOREX AO VIVO' : market === 'OTC' ? 'OTC SEM FEED' : liveFeed.state.toUpperCase()}</span>
+            <span className="environment"><i /> {screenActive ? 'TELA CONECTADA' : market === 'OTC' ? otcFeed.state === 'live' ? 'QUOTEX OTC AO VIVO' : otcFeed.state.toUpperCase() : liveFeed.state === 'live' ? 'FOREX AO VIVO' : liveFeed.state.toUpperCase()}</span>
             <button className="logout-button" onClick={onLogout}><LogOut size={13} /> Sair</button><span className="edition-date">CANDLEX / 01</span>
           </div>
         </div>
@@ -343,7 +366,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
               {Object.keys(intervals).map(item => <button key={item} className={timeframe === item ? 'chosen' : ''} onClick={() => setTimeframe(item)}>{item}</button>)}
             </div>
           </div>
-          <div className={`feed-status feed-${liveFeed.state}`}><span className="feed-status-dot" /><span>{screenActive ? 'CAPTURA DE TELA' : market === 'OTC' ? 'OTC SEM FONTE' : liveFeed.state === 'live' ? 'FOREX AO VIVO' : liveFeed.state.toUpperCase()}</span></div>
+          <div className={`feed-status feed-${market === 'OTC' ? otcFeed.state : liveFeed.state}`}><span className="feed-status-dot" /><span>{screenActive ? 'CAPTURA DE TELA' : market === 'OTC' ? otcFeed.state === 'live' ? 'QUOTEX OTC AO VIVO' : otcFeed.state.toUpperCase() : liveFeed.state === 'live' ? 'FOREX AO VIVO' : liveFeed.state.toUpperCase()}</span></div>
         </section>
 
         <section className="screen-panel" id="screen-analyzer">
@@ -358,8 +381,8 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                 : <button className="stop-capture-button" onClick={stopScreenCapture}><X size={15} /> Encerrar captura</button>}
             </div>
           </div>
-          <div className="screen-status-line"><span className={liveFeed.state === 'live' ? 'screen-live-dot' : 'screen-idle-dot'} />{market === 'Forex' ? liveFeed.message : liveFeed.message}</div>
-          {market === 'Forex' && liveFeed.lastQuoteAt && <div className="feed-details">{liveFeed.symbol} · BID {liveFeed.bid?.toFixed(priceDigits) ?? '—'} · ASK {liveFeed.ask?.toFixed(priceDigits) ?? '—'} · SPREAD {liveFeed.spread?.toFixed(priceDigits) ?? '—'} · {formatTime(liveFeed.lastQuoteAt)} · {liveFeed.source}</div>}
+          <div className="screen-status-line"><span className={((market === 'OTC' ? otcFeed.state : liveFeed.state) === 'live') ? 'screen-live-dot' : 'screen-idle-dot'} />{market === 'OTC' ? otcFeed.message : liveFeed.message}</div>
+          {market === 'Forex' && liveFeed.lastQuoteAt && <div className="feed-details">{liveFeed.symbol} · BID {liveFeed.bid?.toFixed(priceDigits) ?? '—'} · ASK {liveFeed.ask?.toFixed(priceDigits) ?? '—'} · SPREAD {liveFeed.spread?.toFixed(priceDigits) ?? '—'} · {formatTime(liveFeed.lastQuoteAt)} · {liveFeed.source}</div>}{market === 'OTC' && otcFeed.lastQuoteAt && <div className="feed-details">QUOTEX OTC · {otcFeed.symbol} · {otcFeed.latestPrice?.toFixed(priceDigits)} · {formatTime(otcFeed.lastQuoteAt)} · OTCHARTS</div>}
           {screenActive && <div className="screen-preview-wrap">
             <div
               className="screen-preview"
@@ -405,7 +428,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                 <div className="asset-heading">{asset}<span className="asset-type">{market}</span></div>
                 <div className="quote-line">
                   <strong>{screenActive ? 'LEITURA VISUAL' : latestPrice === null ? '—.———' : formatPrice(latestPrice)}</strong>
-                  <span><CircleDot size={12} /> {screenActive ? `${screenScan?.detected ?? 0} candles detectados visualmente` : hasLiveForex ? `${liveFeed.ticks.length.toLocaleString('pt-BR')} ticks recebidos` : 'Aguardando fonte ao vivo'}</span>
+                  <span><CircleDot size={12} /> {screenActive ? `${screenScan?.detected ?? 0} candles detectados visualmente` : hasLiveOTC ? `${otcFeed.candles.length} candles OTC · stream ativo` : hasLiveForex ? `${liveFeed.ticks.length.toLocaleString('pt-BR')} ticks recebidos` : 'Aguardando fonte ao vivo'}</span>
                 </div>
               </div>
               <div className="chart-tools">
@@ -437,7 +460,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                   })}
                 </div>
                 <div className="chart-axis">{screenActive ? <span>COORDENADAS VISUAIS NORMALIZADAS · NÃO SÃO PREÇOS</span> : <><span>{formatTime(chartCandles[0].time)}</span><span>{formatTime(chartCandles[Math.floor(chartCandles.length / 3)].time)}</span><span>{formatTime(chartCandles[Math.floor(chartCandles.length * 2 / 3)].time)}</span><span>{formatTime(chartCandles[chartCandles.length - 1].time)}</span></>}</div>
-                <div className="chart-sim-tag"><span /> {screenActive ? 'ESTIMATIVA VISUAL · NÃO SÃO PREÇOS REAIS' : hasLiveForex ? `FEED FOREX INDEPENDENTE · ${liveFeed.source.toUpperCase()}` : market === 'OTC' ? 'SEM FEED OTC · SINAIS BLOQUEADOS' : fileName ? 'DADOS IMPORTADOS · OFFLINE' : 'SEM COTAÇÃO AO VIVO'}</div>
+                <div className="chart-sim-tag"><span /> {screenActive ? 'ESTIMATIVA VISUAL · NÃO SÃO PREÇOS REAIS' : hasLiveOTC ? 'QUOTEX OTC · OTCHARTS LIVE' : hasLiveForex ? `FEED FOREX INDEPENDENTE · ${liveFeed.source.toUpperCase()}` : market === 'OTC' ? 'SEM FEED OTC · SINAIS BLOQUEADOS' : fileName ? 'DADOS IMPORTADOS · OFFLINE' : 'SEM COTAÇÃO AO VIVO'}</div>
               </> : <div className="chart-empty"><CandlestickChart size={34} /><strong>Nenhum candle disponível</strong><span>{market === 'OTC' ? 'OTC usa preços próprios da corretora. A integração read-only está preparada como próxima etapa, mas precisa de chave e plano com streaming. Não mostramos sinais sem esses dados.' : 'Conectando ao feed de Forex. Aguarde a chegada de ticks reais.'}</span></div>}
             </div>
             <div className="chart-legend-row">
@@ -452,7 +475,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
               {signal.direction === 'CALL' ? <ArrowUpRight size={31} /> : signal.direction === 'PUT' ? <ArrowDownRight size={31} /> : <Bot size={29} />}
             </div>
             <div className="intel-copy">
-              <div className="intel-state"><span /> {screenActive ? 'SINAIS BLOQUEADOS · CAPTURA VISUAL' : hasLiveForex && liveFeed.state === 'live' ? 'ANÁLISE DE FEED FOREX' : market === 'OTC' ? 'OTC BLOQUEADO · SEM FONTE' : liveFeed.state === 'stale' ? 'FEED ATRASADO · SINAIS BLOQUEADOS' : 'AGUARDANDO FEED AO VIVO'}</div>
+              <div className="intel-state"><span /> {screenActive ? 'SINAIS BLOQUEADOS · CAPTURA VISUAL' : hasLiveOTC ? 'ANÁLISE QUOTEX OTC' : hasLiveForex && liveFeed.state === 'live' ? 'ANÁLISE DE FEED FOREX' : market === 'OTC' ? 'OTC · ' + otcFeed.state.toUpperCase() : liveFeed.state === 'stale' ? 'FEED ATRASADO · SINAIS BLOQUEADOS' : 'AGUARDANDO FEED AO VIVO'}</div>
               <h2 className={`signal-title ${signalClass}`}>{signal.direction}</h2>
               <p>{signal.reason}</p>
             </div>
@@ -467,7 +490,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           <div className="readout-items">
             <Readout label="TENDÊNCIA / EMA 9 × 21" value={screenActive ? 'Aguardando dados OHLC' : timeframe === '5s' ? confirm5s.trend === 'UP' ? 'Alta' : confirm5s.trend === 'DOWN' ? 'Baixa' : confirm5s.trend === 'MIXED' ? 'Mista' : '—' : signal.emaFast === null || signal.emaSlow === null ? 'Dados insuficientes' : signal.emaFast > signal.emaSlow ? 'Alta' : signal.emaFast < signal.emaSlow ? 'Baixa' : 'Neutra'} icon={<TrendingUp size={16} />} />
             <Readout label="RSI (14)" value={screenActive ? '—' : signal.rsi === null ? '—' : signal.rsi.toFixed(1)} icon={<Waves size={16} />} />
-            {timeframe === '5s' && <Readout label="FILTROS APROVADOS" value={`${confirm5s.gatesPassed}/6`} icon={<ShieldCheck size={16} />} />}
+            {timeframe === '5s' && <Readout label="FILTROS APROVADOS" value={`${market === 'OTC' ? confirmOTC5s.gatesPassed : confirm5s.gatesPassed}/6`} icon={<ShieldCheck size={16} />} />}
             <Readout label="MOMENTUM (3 CANDLES)" value={screenActive ? '—' : signal.momentum === null ? '—' : signal.momentum > 0 ? 'Positivo' : signal.momentum < 0 ? 'Negativo' : 'Neutro'} icon={<Zap size={16} />} />
             <Readout label="ÚLTIMO PREÇO" value={screenActive ? 'Visual / sem cotação' : latestPrice === null ? '—' : formatPrice(latestPrice)} icon={<Activity size={16} />} />
           </div>
