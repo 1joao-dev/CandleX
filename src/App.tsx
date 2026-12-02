@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, useEffect } from 'react';
 import {
   Activity, ArrowDownRight, ArrowUpRight, BarChart3, Bot, CandlestickChart,
   ChevronDown, CircleDot, Clock3, Menu, ShieldCheck, Sparkles, Target,
-  TrendingUp, Waves, X, Zap, Upload, FileSpreadsheet, CheckCircle2,
+  TrendingUp, Waves, X, Zap, Upload, FileSpreadsheet, CheckCircle2, LockKeyhole, Eye, EyeOff, ArrowRight, LogOut,
 } from 'lucide-react';
 import { analyzeCandles, buildCandles, parseMarketCsv, type Candle, type Tick } from './lib/engine';
 import { scanChartPixels, type Crop, type VisualScan } from './lib/screenAnalyzer';
@@ -23,7 +23,7 @@ function Brand() {
   </a>;
 }
 
-function App() {
+function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [market, setMarket] = useState<'Forex' | 'OTC'>('Forex');
   const [asset, setAsset] = useState('EUR/USD');
   const [timeframe, setTimeframe] = useState('5s');
@@ -299,7 +299,7 @@ function App() {
           </nav>
           <div className="masthead-meta">
             <span className="environment"><i /> {screenActive ? 'TELA CONECTADA' : market === 'Forex' && liveFeed.state === 'live' ? 'FOREX AO VIVO' : market === 'OTC' ? 'OTC SEM FEED' : liveFeed.state.toUpperCase()}</span>
-            <span className="edition-date">CANDLEX / 01</span>
+            <button className="logout-button" onClick={onLogout}><LogOut size={13} /> Sair</button><span className="edition-date">CANDLEX / 01</span>
           </div>
         </div>
       </header>
@@ -507,6 +507,104 @@ function App() {
 
 function Readout({ label, value, icon }: { label: string; value: string; icon: React.ReactNode }) {
   return <div className="readout-item"><div className="readout-icon">{icon}</div><div><span>{label}</span><strong>{value}</strong></div></div>;
+}
+
+function LoginScreen({ onLogin }: { onLogin: (password: string) => Promise<void> }) {
+  const [password, setPassword] = useState("");
+  const [visible, setVisible] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [configured, setConfigured] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    fetch("/api/auth", { credentials: "include" })
+      .then(response => response.json())
+      .then(data => setConfigured(Boolean(data.configured)))
+      .catch(() => setConfigured(false));
+  }, []);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!password.trim() || loading) return;
+    setLoading(true);
+    setError("");
+    try { await onLogin(password); }
+    catch (err) { setError(err instanceof Error ? err.message : "Não foi possível entrar."); }
+    finally { setLoading(false); }
+  };
+
+  return <main className="login-shell">
+    <div className="login-ambient ambient-one" /><div className="login-ambient ambient-two" />
+    <div className="login-grid" />
+    <section className="login-card">
+      <div className="login-brand-row">
+        <Brand />
+        <span className="login-version">PRIVATE TERMINAL / 01</span>
+      </div>
+      <div className="login-art" aria-hidden="true">
+        <div className="login-orbit orbit-a" /><div className="login-orbit orbit-b" />
+        <div className="login-logo-core"><CandlestickChart size={35} /></div>
+        <span className="login-particle particle-a" /><span className="login-particle particle-b" />
+        <div className="login-mini-chart">
+          {Array.from({length:18},(_,i)=><i key={i} style={{height:`${18+((i*17)%55)}%`,animationDelay:`${i*45}ms`}} />)}
+        </div>
+      </div>
+      <div className="login-copy">
+        <span className="login-eyebrow"><i /> MARKET INTELLIGENCE PLATFORM</span>
+        <h1>Entre no seu<br /><em>próximo nível.</em></h1>
+        <p>Seu espaço de análise para Forex e Quotex OTC. Dados, contexto e confirmação — em um só lugar.</p>
+      </div>
+      <form className="login-form" onSubmit={submit}>
+        <label htmlFor="candlex-password">SENHA DE ACESSO</label>
+        <div className="login-input-wrap">
+          <LockKeyhole size={17} />
+          <input id="candlex-password" type={visible ? "text" : "password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Digite sua senha" autoComplete="current-password" />
+          <button type="button" onClick={()=>setVisible(v=>!v)} aria-label={visible ? "Ocultar senha" : "Mostrar senha"}>{visible ? <EyeOff size={17}/> : <Eye size={17}/>}</button>
+        </div>
+        {error && <div className="login-error">{error}</div>}
+        {configured === false && <div className="login-setup-note">Acesso ainda não configurado. Na Vercel, adicione <b>CANDLEX_ACCESS_PASSWORD</b> e <b>CANDLEX_SESSION_SECRET</b> nas variáveis de ambiente e publique novamente.</div>}
+        <button className="login-submit" type="submit" disabled={loading || configured === false}>
+          {loading ? "Verificando..." : "Acessar CandleX"} <ArrowRight size={17}/>
+        </button>
+      </form>
+      <div className="login-footer"><ShieldCheck size={14}/> ACESSO PRIVADO · SESSÃO SEGURA DE 7 DIAS <span>© 2026 CANDLEX</span></div>
+    </section>
+    <div className="login-side-note">READ THE MARKET.<br/><b>DON'T GUESS.</b></div>
+  </main>;
+}
+
+function App() {
+  const [authenticated, setAuthenticated] = useState(false);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/auth", { credentials: "include" })
+      .then(response => response.json())
+      .then(data => {
+        setAuthenticated(Boolean(data.configured && data.authenticated));
+        setReady(true);
+      })
+      .catch(() => setReady(true));
+  }, []);
+
+  const login = async (password: string) => {
+    const response = await fetch("/api/auth", {
+      method: "POST", credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Falha no acesso.");
+    setAuthenticated(true);
+  };
+
+  const logout = async () => {
+    await fetch("/api/auth", { method: "DELETE", credentials: "include" });
+    setAuthenticated(false);
+  };
+
+  if (!ready) return <div className="auth-loading"><div className="login-logo-core"><CandlestickChart size={28}/></div><span>INICIALIZANDO CANDLEX</span></div>;
+  return authenticated ? <Dashboard onLogout={logout}/> : <LoginScreen onLogin={login}/>;
 }
 
 export default App;
