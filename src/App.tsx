@@ -29,6 +29,7 @@ function App() {
   const [timeframe, setTimeframe] = useState('5s');
   const [mobileNav, setMobileNav] = useState(false);
   const [ticks, setTicks] = useState<Tick[]>([]);
+  const [feedRetry, setFeedRetry] = useState(0);
   const [liveFeed, setLiveFeed] = useState<FeedSnapshot>({
     state: 'unsupported', ticks: [], symbol: '', source: '—',
     message: 'Selecione Forex para conectar ao feed público. OTC não é fornecido por esta fonte.',
@@ -103,7 +104,7 @@ function App() {
     });
     const feed = createBiquoteFeed(symbol, setLiveFeed);
     return () => { void feed.stop(); };
-  }, [market, asset]);
+  }, [market, asset, feedRetry]);
 
   useEffect(() => {
     if (!hasLiveForex) return;
@@ -353,7 +354,7 @@ function App() {
             </div>
             <div className="screen-actions">
               {!screenActive
-                ? <button className="import-button" onClick={startScreenCapture}><Activity size={15} /> Conectar tela</button>
+                ? <button className="import-button" onClick={() => market === 'Forex' ? setFeedRetry(value => value + 1) : startScreenCapture()}><Activity size={15} /> {market === 'Forex' ? 'Reconectar feed' : 'Captura auxiliar'}</button>
                 : <button className="stop-capture-button" onClick={stopScreenCapture}><X size={15} /> Encerrar captura</button>}
             </div>
           </div>
@@ -451,7 +452,7 @@ function App() {
               {signal.direction === 'CALL' ? <ArrowUpRight size={31} /> : signal.direction === 'PUT' ? <ArrowDownRight size={31} /> : <Bot size={29} />}
             </div>
             <div className="intel-copy">
-              <div className="intel-state"><span /> {screenActive ? 'SINAIS BLOQUEADOS · CAPTURA VISUAL' : hasLiveForex && liveFeed.state === 'live' ? 'ANÁLISE DE FEED FOREX' : market === 'OTC' ? 'OTC BLOQUEADO · SEM FONTE' : 'AGUARDANDO FEED AO VIVO'}</div>
+              <div className="intel-state"><span /> {screenActive ? 'SINAIS BLOQUEADOS · CAPTURA VISUAL' : hasLiveForex && liveFeed.state === 'live' ? 'ANÁLISE DE FEED FOREX' : market === 'OTC' ? 'OTC BLOQUEADO · SEM FONTE' : liveFeed.state === 'stale' ? 'FEED ATRASADO · SINAIS BLOQUEADOS' : 'AGUARDANDO FEED AO VIVO'}</div>
               <h2 className={`signal-title ${signalClass}`}>{signal.direction}</h2>
               <p>{signal.reason}</p>
             </div>
@@ -462,7 +463,7 @@ function App() {
         </section>
 
         <section className="readout-strip" id="scanner">
-          <div className="readout-heading"><span className="kicker"><span>03</span> / MARKET READOUT</span><span className="readout-state">{candles.length} CANDLES · {screenActive ? 'CAPTURA VISUAL' : `${ticks.length} TICKS`}</span></div>
+          <div className="readout-heading"><span className="kicker"><span>03</span> / MARKET READOUT</span><span className="readout-state">{candles.length} CANDLES · {screenActive ? 'CAPTURA VISUAL' : hasLiveForex ? `${liveFeed.ticks.length} TICKS AO VIVO` : market === 'OTC' ? 'SEM FEED OTC' : 'SEM FEED AO VIVO'}</span></div>
           <div className="readout-items">
             <Readout label="TENDÊNCIA / EMA 9 × 21" value={screenActive ? 'Aguardando dados OHLC' : timeframe === '5s' ? confirm5s.trend === 'UP' ? 'Alta' : confirm5s.trend === 'DOWN' ? 'Baixa' : confirm5s.trend === 'MIXED' ? 'Mista' : '—' : signal.emaFast === null || signal.emaSlow === null ? 'Dados insuficientes' : signal.emaFast > signal.emaSlow ? 'Alta' : signal.emaFast < signal.emaSlow ? 'Baixa' : 'Neutra'} icon={<TrendingUp size={16} />} />
             <Readout label="RSI (14)" value={screenActive ? '—' : signal.rsi === null ? '—' : signal.rsi.toFixed(1)} icon={<Waves size={16} />} />
