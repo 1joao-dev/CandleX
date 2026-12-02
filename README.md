@@ -18,7 +18,19 @@ O terminal integra o feed público da biquote:
 
 ## Quotex OTC
 
-OTC permanece bloqueado até conectar uma fonte específica e validar o fluxo. A Quotex não publica uma API oficial. Uma opção independente é OTCharts: API somente leitura, sem login/SSID da corretora. O plano gratuito documentado oferece cinco símbolos OTC e 200 requisições no primeiro mês, mas **não inclui streaming ao vivo**; streaming começa nos planos pagos. Portanto, o nível gratuito serve para integração inicial e testes pontuais, não para um analisador 5s contínuo. O CandleX não mistura Forex com OTC nem lê credenciais, cookies ou sessão da Quotex. Consulte https://otcharts.com/api e https://otcharts.com/quotex-api.
+A Quotex não publica API oficial. O CandleX inclui um cliente de dados somente leitura via OTCharts, sem login/SSID da corretora. O cliente lê candles de 5 segundos e abre um stream SSE de ticks. A chave deve ficar exclusivamente no servidor Vercel como `OTCHARTS_API_KEY` (nunca em `VITE_*` ou no navegador). O catálogo inicial está limitado a cinco símbolos OTC do tier de teste. O streaming depende de um plano OTCharts que inclua live streams; o tier gratuito documentado não inclui stream e a página de planos pode alterar sua disponibilidade. Consulte https://otcharts.com/api e https://otcharts.com/pt/plans.
+
+## Acesso privado
+
+A tela de acesso usa uma senha única configurada no servidor por `CANDLEX_ACCESS_PASSWORD` e sessões HMAC de sete dias assinadas com `CANDLEX_SESSION_SECRET`. Não reutilize a senha da Quotex. Defina uma senha forte em Vercel → Project → Settings → Environment Variables e faça redeploy. O segredo HMAC deve permanecer somente no servidor.
+
+## Variáveis de ambiente
+
+- `CANDLEX_ACCESS_PASSWORD` — senha privada do CandleX, definida pelo proprietário.
+- `CANDLEX_SESSION_SECRET` — segredo HMAC de sessão (já criado no ambiente Vercel do projeto).
+- `OTCHARTS_API_KEY` — chave de leitura OTCharts para candles e streaming Quotex OTC.
+
+Nunca coloque chaves em variáveis `VITE_*`, arquivos do frontend ou no Git.
 
 ## Gráfico e candles
 
