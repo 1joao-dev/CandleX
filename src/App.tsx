@@ -34,6 +34,7 @@ function App() {
   const [screenActive, setScreenActive] = useState(false);
   const [screenError, setScreenError] = useState('');
   const [screenStatus, setScreenStatus] = useState('Captura desligada');
+  const [screenAspect, setScreenAspect] = useState('16 / 9');
   const [screenScan, setScreenScan] = useState<VisualScan | null>(null);
   const [crop, setCrop] = useState<Crop | null>(null);
   const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
@@ -259,7 +260,7 @@ function App() {
           <div className="intro-copy">
             <div className="kicker"><span>01</span> / OBSERVATÓRIO DE MERCADO</div>
             <h1>Leia o ritmo.<br /><em>Não adivinhe.</em></h1>
-            <p>Análise técnica baseada nos dados que você importar. Sem cotações inventadas e sem execução automática.</p>
+            <p>Leitura visual experimental do gráfico compartilhado. Sem API paga, sem login da corretora e sem execução automática.</p>
           </div>
           <div className="intro-aside">
             <div className="aside-orbit">
@@ -318,12 +319,12 @@ function App() {
               onPointerUp={finishCrop}
               onPointerCancel={() => { setDragStart(null); setDragEnd(null); }}
             >
-              <video ref={videoRef} autoPlay muted playsInline />
+              <video ref={videoRef} autoPlay muted playsInline onLoadedMetadata={e => setScreenAspect(`${e.currentTarget.videoWidth} / ${e.currentTarget.videoHeight}`)} />
               {crop && <div className="crop-overlay" style={{ left: `${crop.x * 100}%`, top: `${crop.y * 100}%`, width: `${crop.width * 100}%`, height: `${crop.height * 100}%` }} />}
               {dragStart && dragEnd && <div className="crop-overlay crop-draft" style={{ left: `${Math.min(dragStart.x, dragEnd.x) * 100}%`, top: `${Math.min(dragStart.y, dragEnd.y) * 100}%`, width: `${Math.abs(dragEnd.x - dragStart.x) * 100}%`, height: `${Math.abs(dragEnd.y - dragStart.y) * 100}%` }} />}
               {!crop && !dragStart && <div className="crop-instruction">Arraste para marcar somente a área dos candles</div>}
             </div>
-            <div className="screen-preview-caption">PRÉVIA DA TELA COMPARTILHADA · ARRASTE PARA SELECIONAR O GRÁFICO</div>
+            <div className="screen-preview-caption">PRÉVIA DA TELA COMPARTILHADA · ARRASTE PARA SELECIONAR O GRÁFICO {crop && <button className="reset-crop" onClick={() => { setCrop(null); setScreenScan(null); setScreenStatus('Selecione novamente a área do gráfico'); }}>REDEFINIR ÁREA</button>}</div>
             <canvas ref={canvasRef} className="screen-canvas-hidden" />
           </div>}
           {screenScan && <div className="screen-metrics">
@@ -369,7 +370,7 @@ function App() {
                 <div className="chart-grid-lines">
                   {[0,1,2,3,4,5].map(i => {
                     const value = priceRange.max - (range * i / 5);
-                    return <div className="chart-grid-line" key={i}><span>{formatPrice(value)}</span></div>;
+                    return <div className="chart-grid-line" key={i}><span>{screenActive ? value.toFixed(0) : formatPrice(value)}</span></div>;
                   })}
                 </div>
                 <div className="candle-field live-candle-field">
@@ -385,7 +386,7 @@ function App() {
                     </div>;
                   })}
                 </div>
-                <div className="chart-axis"><span>{formatTime(chartCandles[0].time)}</span><span>{formatTime(chartCandles[Math.floor(chartCandles.length / 3)].time)}</span><span>{formatTime(chartCandles[Math.floor(chartCandles.length * 2 / 3)].time)}</span><span>{formatTime(chartCandles[chartCandles.length - 1].time)}</span></div>
+                <div className="chart-axis">{screenActive ? <span>COORDENADAS VISUAIS NORMALIZADAS · NÃO SÃO PREÇOS</span> : <><span>{formatTime(chartCandles[0].time)}</span><span>{formatTime(chartCandles[Math.floor(chartCandles.length / 3)].time)}</span><span>{formatTime(chartCandles[Math.floor(chartCandles.length * 2 / 3)].time)}</span><span>{formatTime(chartCandles[chartCandles.length - 1].time)}</span></>}</div>
                 <div className="chart-sim-tag"><span /> {screenActive ? 'ESTIMATIVA VISUAL · NÃO SÃO PREÇOS REAIS' : fileName.includes('exemplo-ficticio') ? 'DADOS FICTÍCIOS PARA TESTE' : 'DADOS IMPORTADOS · NÃO É FEED AO VIVO'}</div>
               </> : <div className="chart-empty"><CandlestickChart size={34} /><strong>Nenhum candle disponível</strong><span>Conecte a tela e selecione a área do gráfico da Quotex para iniciar a leitura visual.</span></div>}
             </div>
@@ -401,11 +402,11 @@ function App() {
               {signal.direction === 'CALL' ? <ArrowUpRight size={31} /> : signal.direction === 'PUT' ? <ArrowDownRight size={31} /> : <Bot size={29} />}
             </div>
             <div className="intel-copy">
-              <div className="intel-state"><span /> {ticks.length ? 'ANÁLISE CALCULADA' : 'AGUARDANDO DADOS'}</div>
+              <div className="intel-state"><span /> {screenActive ? 'LEITURA VISUAL EXPERIMENTAL' : ticks.length ? 'ANÁLISE CALCULADA' : 'AGUARDANDO DADOS'}</div>
               <h2 className={`signal-title ${signalClass}`}>{signal.direction}</h2>
               <p>{signal.reason}</p>
             </div>
-            <div className="signal-confidence"><div><span>CONFLUÊNCIA TÉCNICA</span><strong>{signal.confidence ? `${signal.confidence}%` : '—'}</strong></div><div className="confidence-track"><i style={{ width: `${signal.confidence}%` }} /></div><small>Índice heurístico de critérios alinhados; não é probabilidade de acerto.</small></div>
+            <div className="signal-confidence"><div><span>CONFLUÊNCIA TÉCNICA</span><strong>{signal.confidence ? `${signal.confidence}%` : '—'}</strong></div><div className="confidence-track"><i style={{ width: `${signal.confidence}%` }} /></div><small>{screenActive ? 'Estimativa derivada de pixels; não é preço de mercado nem probabilidade de acerto.' : 'Índice heurístico de critérios alinhados; não é probabilidade de acerto.'}</small></div>
             <button className="register-signal" disabled={signal.direction === 'AGUARDAR'} onClick={registerSignal}><Target size={15} /> Registrar sinal no diário</button>
             <div className="intel-foot"><ShieldCheck size={14} /> Você decide e executa qualquer entrada manualmente.</div>
           </aside>
