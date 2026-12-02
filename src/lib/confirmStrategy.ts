@@ -52,6 +52,7 @@ const emptySignal=(reason:string, candles:Candle[], relativeStrength:number|null
 export function evaluateConfirm5s(candles:Candle[], now=Date.now()):ConfirmDiagnostics {
   const closes=candles.map(c=>c.close);
   const fast=ema(closes,9), slow=ema(closes,21), relativeStrength=rsi(closes);
+  const previousFast=ema(closes.slice(0,-1),9);
   const last=candles[candles.length-1];
   const empty=(reason:string, intervalSeconds:number|null=null, dataFresh=false, trend:ConfirmDiagnostics['trend']='UNKNOWN', bodyRatio:number|null=null, volatility:ConfirmDiagnostics['volatility']='UNKNOWN', passed=0):ConfirmDiagnostics=>({
     sampleSize:candles.length, intervalSeconds, dataFresh, trend, rsi:relativeStrength,
@@ -68,7 +69,7 @@ export function evaluateConfirm5s(candles:Candle[], now=Date.now()):ConfirmDiagn
   const age=now-(last.time+5000);
   const fresh=age>=0&&age<=10000;
   if(!fresh) return empty(age<0?'Último candle ainda está em formação. Aguardar o fechamento.':'Dados desatualizados. Aguardar novas cotações.',medianGap,false);
-  if(fast===null||slow===null||relativeStrength===null) return empty('Dados insuficientes para calcular os indicadores.',medianGap,true);
+  if(fast===null||slow===null||previousFast===null||relativeStrength===null) return empty('Dados insuficientes para calcular os indicadores.',medianGap,true);
   const previous=candles[candles.length-2];
   const body=Math.abs(last.close-last.open);
   const candleRange=Math.max(1e-12,last.high-last.low);
@@ -79,6 +80,8 @@ export function evaluateConfirm5s(candles:Candle[], now=Date.now()):ConfirmDiagn
   const volatility=volatilityRatio<0.45?'LOW':volatilityRatio>2.2?'HIGH':'NORMAL';
   const bullishTrend=fast>slow;
   const bearishTrend=fast<slow;
+  const bullishEmaSlope=fast>previousFast;
+  const bearishEmaSlope=fast<previousFast;
   const trend=bullishTrend?'UP':bearishTrend?'DOWN':'MIXED';
   const lastFour=candles.slice(-4);
   const upCloses=lastFour.slice(1).filter((c,i)=>c.close>lastFour[i].close).length;
@@ -88,8 +91,8 @@ export function evaluateConfirm5s(candles:Candle[], now=Date.now()):ConfirmDiagn
   const bullishCandle=last.close>last.open&&last.close>previous.close&&bodyRatio>=0.55;
   const bearishCandle=last.close<last.open&&last.close<previous.close&&bodyRatio>=0.55;
   const normalVolatility=volatility==='NORMAL';
-  const callGates=[bullishTrend,bullishRsi,upCloses>=2,bullishCandle,normalVolatility,bodyRatio>=0.55];
-  const putGates=[bearishTrend,bearishRsi,downCloses>=2,bearishCandle,normalVolatility,bodyRatio>=0.55];
+  const callGates=[bullishTrend,bullishEmaSlope,bullishRsi,upCloses>=2,bullishCandle,normalVolatility];
+  const putGates=[bearishTrend,bearishEmaSlope,bearishRsi,downCloses>=2,bearishCandle,normalVolatility];
   const callPassed=callGates.filter(Boolean).length;
   const putPassed=putGates.filter(Boolean).length;
   const passed=Math.max(callPassed,putPassed);
